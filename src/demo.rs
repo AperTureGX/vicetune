@@ -4564,12 +4564,12 @@ mod tests {
         assert!(
             texts
                 .iter()
-                .any(|(text, _)| text.contains("Built with love by")),
+                .any(|(text, _)| text.contains("Crafted by")),
             "{texts:?}"
         );
         let name = texts
             .iter()
-            .find(|(text, _)| text == "Carmine Paolino")
+            .find(|(text, _)| text == "AperTureGX")
             .map(|(_, rect)| rect.center())
             .expect("the author's name");
         app.actions.clear();
