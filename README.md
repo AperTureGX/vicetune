@@ -23,7 +23,6 @@ Every change pushed to `main` is built by GitHub Actions (`.github/workflows/win
 3. Paste the app's **Client ID** into ViceTune and choose **Sign in with Spotify**.
 4. To play on this computer, open the device menu in the player bar and choose **Set up playback here**.
 
-ViceTune keeps its settings and sign-in separate from Spotifast, so both can be installed side by side.
 
 ## Car radio mode 🚗
 
@@ -58,10 +57,6 @@ The player bar has its own visualizer behind the controls. **Click any empty spa
 - **Neon Signs:** the spectrum as glowing neon tubes, reflected on a wet street.
 
 Hover the bar to see the current scene and the next one. **Settings → Appearance** lists them all too. The scenes move with the music played on this computer; with music on another device they rest in place.
-
-## Everything else
-
-Library, search, lyrics, Spotify Connect, queue, themes, the Winamp mini player (**Ctrl+M**) and MilkDrop visuals all come from Spotifast. Its original README is kept in [docs/SPOTIFAST-README.md](docs/SPOTIFAST-README.md).
 
 ## Building it yourself
 
