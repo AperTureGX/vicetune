@@ -2,8 +2,6 @@
 
 **A lightweight, native Spotify player with lyrics, an equaliser, a Winamp mini player and a car radio mode.**
 
-ViceTune is a fork of [Spotifast](https://github.com/crmne/spotifast) by Carmine Paolino (MIT licence), rebranded and extended. It is a native Rust app (egui + librespot) with no browser inside.
-
 ## Download (Windows)
 
 Go to **Releases**, open the newest **ViceTune 1.0.x** and download `vicetune-v1.0.x-x86_64-pc-windows-msvc-setup.exe`. Run it. ViceTune installs for your user only (no administrator rights) into `%LOCALAPPDATA%\Programs\ViceTune`, with a **desktop shortcut** and a Start menu entry. Uninstall it from **Settings → Apps** like any other program.
