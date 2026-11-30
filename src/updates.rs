@@ -680,3 +680,117 @@ mod tests {
         );
     }
 }
+
+/// Lets any ViceTune unpacked on Windows update itself from inside the app,
+/// with nothing for the user to keep beside it. The updater only replaces a
+/// copy that has a `vicetune-portable.txt` marker next to it, so ViceTune
+/// writes that marker itself, hidden, before the data folders are chosen
+/// (which then move the per-user settings into `vicetune-data` beside it,
+/// once, as for any portable copy). A marker already there is hidden too.
+///
+/// Left alone: a copy the installer put there, one run straight out of a
+/// zip (Windows unpacks that into the temp folder, gone after), and anything
+/// under Program Files or WindowsApps.
+pub fn adopt_portable() {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+        use std::os::windows::process::CommandExt;
+        const HIDDEN: u32 = 0x2;
+        let Ok(executable) = std::env::current_exe() else {
+            return;
+        };
+        let temp = std::env::var_os("TEMP").map(std::path::PathBuf::from);
+        let Some(marker) = adoptable_marker(&executable, temp.as_deref()) else {
+            return;
+        };
+        match std::fs::metadata(&marker) {
+            Ok(metadata) => {
+                if metadata.file_attributes() & HIDDEN == 0 {
+                    let _ = std::process::Command::new("attrib")
+                        .arg("+h")
+                        .arg(&marker)
+                        .creation_flags(0x0800_0000) // no console window
+                        .status();
+                }
+            }
+            Err(_) => {
+                use std::io::Write;
+                if let Ok(mut file) = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .attributes(HIDDEN)
+                    .open(&marker)
+                {
+                    let _ = file.write_all(b"vicetune-portable-v1\n");
+                }
+            }
+        }
+    }
+}
+
+/// The marker `adopt_portable` keeps for `executable`, if it should.
+pub(crate) fn adoptable_marker(executable: &std::path::Path, temp: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+    let stem = executable.file_stem()?.to_string_lossy().to_lowercase();
+    if stem != CONFIG.slug {
+        return None;
+    }
+    let directory = executable.parent()?;
+    if directory.join(format!("{}-installer.txt", CONFIG.slug)).exists() {
+        return None;
+    }
+    let lower = directory.to_string_lossy().to_lowercase().replace('/', "\\");
+    if lower.contains("\\program files") || lower.contains("\\windowsapps") {
+        return None;
+    }
+    if let Some(temp) = temp {
+        let temp = temp.to_string_lossy().to_lowercase().replace('/', "\\");
+        if !temp.is_empty() && lower.starts_with(&temp) {
+            return None;
+        }
+    }
+    Some(directory.join(format!("{}-portable.txt", CONFIG.slug)))
+}
+
+#[cfg(test)]
+mod adopt_tests {
+    use super::adoptable_marker;
+    use std::path::Path;
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("vicetune-adopt-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn an_unpacked_copy_without_its_marker_is_adopted() {
+        let folder = folder("copy");
+        let exe = folder.join("vicetune.exe");
+        assert_eq!(
+            adoptable_marker(&exe, None),
+            Some(folder.join("vicetune-portable.txt"))
+        );
+        // A marker already there is still kept (hidden); an installer's
+        // copy is left alone.
+        std::fs::write(folder.join("vicetune-portable.txt"), "vicetune-portable-v1\n").unwrap();
+        assert_eq!(adoptable_marker(&exe, None), Some(folder.join("vicetune-portable.txt")));
+        let installed = self::folder("installed");
+        std::fs::write(installed.join("vicetune-installer.txt"), "vicetune-installer-v1\n").unwrap();
+        assert_eq!(adoptable_marker(&installed.join("vicetune.exe"), None), None);
+        let _ = std::fs::remove_dir_all(&folder);
+        let _ = std::fs::remove_dir_all(&installed);
+    }
+
+    #[test]
+    fn temporary_and_system_folders_are_left_alone() {
+        let temp = Path::new("/tmp/zipview");
+        assert_eq!(adoptable_marker(&temp.join("vicetune.exe"), Some(Path::new("/tmp"))), None);
+        assert_eq!(
+            adoptable_marker(Path::new(r"C:\Program Files\ViceTune\vicetune.exe"), None),
+            None
+        );
+        assert_eq!(adoptable_marker(Path::new("/somewhere/other.exe"), None), None);
+    }
+}

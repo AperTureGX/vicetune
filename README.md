@@ -6,13 +6,15 @@ ViceTune is a fork of [Spotifast](https://github.com/crmne/spotifast) by Carmine
 
 ## Download (Windows)
 
-Go to **Releases** and open the newest **ViceTune 1.0.x**. Download `vicetune-v1.0.x-x86_64-pc-windows-msvc.zip`, unzip the folder somewhere you keep programs, and run `vicetune.exe`. Keep `vicetune-portable.txt` next to it: that file lets ViceTune update itself, and it also keeps ViceTune's settings in that folder.
+Go to **Releases**, open the newest **ViceTune 1.0.x** and download `vicetune-v1.0.x-x86_64-pc-windows-msvc-setup.exe`. Run it. ViceTune installs for your user only (no administrator rights) into `%LOCALAPPDATA%\Programs\ViceTune`, with a **desktop shortcut** and a Start menu entry. Uninstall it from **Settings → Apps** like any other program.
 
 Windows may show "Windows protected your PC" the first time, because the app isn't code-signed. Click **More info → Run anyway**.
 
+The `.zip` next to it is a portable copy: unzip it anywhere and run `vicetune.exe`. It updates itself too, and keeps its settings in a `vicetune-data` folder beside it.
+
 ### Updates
 
-Every change pushed to `main` is built by GitHub Actions (`.github/workflows/windows.yml`) and published as a new numbered release. ViceTune checks for new releases itself, downloads the update, checks it against the release's `checksums.txt`, and installs it. You never have to download it again. **Settings → Updates** has the switch for automatic updates and a **Check for updates** button.
+Every change pushed to `main` is built by GitHub Actions (`.github/workflows/windows.yml`) and published as a new numbered release. ViceTune checks for new releases itself, downloads the update, checks its signature, and installs it: an installed copy runs the new setup silently in the background, a portable copy replaces itself. You never have to download it again. **Settings → Updates** has the switch for automatic updates and a **Check for updates** button.
 
 ## First start (once)
 

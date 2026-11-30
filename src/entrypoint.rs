@@ -447,6 +447,10 @@ pub(crate) fn run() -> eframe::Result<()> {
     let demo_dirs: Option<paths::AppDirs> = None;
     // Now that this is the running copy: a portable copy's own folder, made
     // the first time from the per-user one (#703), or the per-user one.
+    if demo_dirs.is_none() {
+        // A copy of ViceTune unpacked without its marker still updates itself.
+        spotifast::updates::adopt_portable();
+    }
     let folders = match demo_dirs {
         Some(dirs) => paths::Found::given(dirs),
         None => paths::AppDirs::discover(),

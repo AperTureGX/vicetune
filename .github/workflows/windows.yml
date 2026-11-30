@@ -65,30 +65,45 @@ jobs:
           $reported = (& target\x86_64-pc-windows-msvc\release\vicetune.exe --version | Out-String).Trim()
           if ($reported -ne "vicetune ${{ steps.version.outputs.version }}") { throw "vicetune.exe reports '$reported'" }
 
-      # The layout the in-app updater reads:
-      #   vicetune-v<version>-x86_64-pc-windows-msvc.zip
-      #     vicetune-v<version>-x86_64-pc-windows-msvc/vicetune.exe
-      #     vicetune-v<version>-x86_64-pc-windows-msvc/vicetune-portable.txt
-      # The marker beside the program lets a copy update itself (and keep its
-      # settings in its own folder). checksums.txt lists the download.
+      # Two downloads, both of which the in-app updater can update from:
+      #   vicetune-v<version>-x86_64-pc-windows-msvc-setup.exe, the installer
+      #     (to %LOCALAPPDATA%\Programs\ViceTune, with a desktop shortcut);
+      #     an installed copy updates by running the next one silently.
+      #   vicetune-v<version>-x86_64-pc-windows-msvc.zip, the portable copy,
+      #     which writes its own hidden vicetune-portable.txt marker.
+      # checksums.txt lists both.
       - name: Package
         id: package
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
           $stem = "vicetune-v$version-x86_64-pc-windows-msvc"
+          $exe = Resolve-Path target\x86_64-pc-windows-msvc\release\vicetune.exe
           New-Item -ItemType Directory -Force "dist\$stem" | Out-Null
-          Copy-Item target\x86_64-pc-windows-msvc\release\vicetune.exe "dist\$stem\vicetune.exe"
-          Set-Content -Path "dist\$stem\vicetune-portable.txt" -Value "vicetune-portable-v1" -NoNewline
-          Add-Content -Path "dist\$stem\vicetune-portable.txt" -Value "`n" -NoNewline
+          Copy-Item $exe "dist\$stem\vicetune.exe"
           Copy-Item LICENSE, README.md "dist\$stem\"
           Push-Location dist
           7z a -tzip "$stem.zip" "$stem" | Out-Null
-          $hash = (Get-FileHash "$stem.zip" -Algorithm SHA256).Hash.ToLower()
-          Set-Content -Path checksums.txt -Value "$hash  $stem.zip" -NoNewline
-          Add-Content -Path checksums.txt -Value "`n" -NoNewline
+          Pop-Location
+
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Null
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          $out = (Resolve-Path dist).Path
+          & $iscc /Q "/DVersion=$version" "/DBinary=$exe" "/DOutputDir=$out" packaging\windows\vicetune.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+          Push-Location dist
+          $lines = foreach ($file in @("$stem-setup.exe", "$stem.zip")) {
+            "$((Get-FileHash $file -Algorithm SHA256).Hash.ToLower())  $file"
+          }
+          [IO.File]::WriteAllText("$PWD\checksums.txt", ($lines -join "`n") + "`n")
           Pop-Location
           "zip=dist/$stem.zip" >> $env:GITHUB_OUTPUT
+          "setup=dist/$stem-setup.exe" >> $env:GITHUB_OUTPUT
 
       # The updater installs only releases whose checksums.txt is signed
       # with ViceTune's key, kept in the VICETUNE_SIGNING_KEY secret.
@@ -104,6 +119,7 @@ jobs:
         with:
           name: ViceTune-${{ steps.version.outputs.version }}-windows-x64
           path: |
+            ${{ steps.package.outputs.setup }}
             ${{ steps.package.outputs.zip }}
             dist/checksums.txt
             dist/checksums.txt.sig
@@ -119,6 +135,6 @@ jobs:
           # The old rolling "latest" release is not a version the updater can read.
           gh release delete latest --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
-          $notes = "ViceTune $version for Windows. Already have ViceTune 1.0 or newer? It updates itself. Otherwise download the zip, unzip it and run vicetune.exe."
-          gh release create "v$version" "${{ steps.package.outputs.zip }}" dist/checksums.txt dist/checksums.txt.sig `
+          $notes = "ViceTune $version for Windows. New here? Download the -setup.exe and run it: ViceTune installs for you, with a desktop shortcut, and from then on updates itself. (The .zip is a portable copy.)"
+          gh release create "v$version" "${{ steps.package.outputs.setup }}" "${{ steps.package.outputs.zip }}" dist/checksums.txt dist/checksums.txt.sig `
             --title "ViceTune $version" --notes $notes --target $env:GITHUB_SHA --latest
