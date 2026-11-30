@@ -1,10 +1,4 @@
-# Contributing to Spotifast
-
-Spotifast is a native Spotify client. Changes should improve the
-desktop app without adding a browser or fallback audio services. Playback uses
-Spotify Soloist through guided setup, with librespot as the built-in alternative.
-
-## Before opening an issue
+# Before opening an issue
 
 Search open and closed issues first. For a bug, use the bug form and include
 the requested log and exact steps to reproduce it. Reports without enough
@@ -94,10 +88,6 @@ Full screen is the lyrics view: the cover, the player bar, and the lyrics when
 a song has them. It gets no further buttons, queue toggles, hints or a
 separate full-screen player.
 
-### One look
-
-Spotifast has one appearance, tinted by the album's colours, in light and
-dark. It does not take alternative themes.
 
 ### Player bar buttons
 
@@ -116,28 +106,12 @@ Local files play from the folder chosen in Settings. A view to browse them,
 several folders and similar requests wait for a design from the maintainer;
 until then they are collected, not promised.
 
-### Other projects' Spotify apps
 
-Spotifast never signs in with another project's Spotify Client ID. Until
-0.14.2 it used ncspot's, which ncspot's developer had registered for ncspot
-alone on their own Spotify account; they closed it to other apps in October
-2026, as was their right. A Client ID belongs to whoever registered it and
-its quota to their users, so each person registers Spotifast and the Web API
-runs on their own Client ID, and a pull request that adds someone else's Client ID or redirect path is closed.
 
 ### Windowing fixes
 
-Spotifast uses a winit fork shared with other apps, so a fix to how the
-operating system treats the window goes to winit upstream first, and the
-maintainer carries it in the fork. Spotifast does not patch window procedures
-or other native window code itself.
 
-## Pull requests
 
-Keep each pull request to one change. Unrelated fixes, even small ones, go in
-separate pull requests. Explain why it belongs in Spotifast,
-what changed, and how you tested it. Avoid unrelated formatting, refactors,
-generated prose, and large mechanical rewrites.
 
 `main` has a linear history. Outside pull requests are squash-merged into one
 focused commit with contributor credit; merge commits are not accepted.
@@ -238,17 +212,6 @@ RUSTDOCFLAGS='-D warnings' cargo doc --locked --all-features --no-deps
 (cd docs && bundle exec jekyll-vitepress build)
 ```
 
-Linux needs the development packages listed under
-[Build from source](https://spotifast.rocks/getting-started/#build-from-source); `nix develop`
-provides the complete development environment. The command compatibility test
-also needs `dbus-run-session`, to use a private bus instead of the desktop's.
-MilkDrop builds libprojectM
-from source, so every platform also needs CMake, a C++ compiler, and
-libclang (on Windows, vcpkg with `glew:x64-windows-static` installed and
-`VCPKG_INSTALLATION_ROOT` pointing at it); `--no-default-features` leaves
-MilkDrop out and needs none of that. CI repeats the test suite on Linux,
-macOS, and Windows. Passing CI is required, but does not replace review
-for correctness, product fit, maintainability, or security.
 
 Credential-storage changes also need a native store round trip. With the
 desktop keyring unlocked, run
