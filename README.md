@@ -1,0 +1,60 @@
+# ViceTune
+
+**A lightweight, native Spotify player with lyrics, an equaliser, a Winamp mini player and a car radio mode.**
+
+ViceTune is a fork of [Spotifast](https://github.com/crmne/spotifast) by Carmine Paolino (MIT licence), rebranded and extended. It is a native Rust app (egui + librespot) with no browser inside.
+
+## Download (Windows)
+
+Go to **Releases → "ViceTune (latest build)"**, download `ViceTune-windows-x64.zip`, unzip it and run `ViceTune.exe`.
+Every change pushed to `main` is built automatically by GitHub Actions (`.github/workflows/windows.yml`).
+
+Windows may show "Windows protected your PC" the first time, because the app isn't code-signed. Click **More info → Run anyway**.
+
+## First start (once)
+
+1. On the [Spotify developer dashboard](https://developer.spotify.com/dashboard), click **Create app**. The account that registers it needs Spotify Premium.
+2. Redirect URI: `http://127.0.0.1:8989/login`. Tick **Web API**, then save.
+3. Paste the app's **Client ID** into ViceTune and choose **Sign in with Spotify**.
+4. To play on this computer, open the device menu in the player bar and choose **Set up playback here**.
+
+ViceTune keeps its settings and sign-in separate from Spotifast, so both can be installed side by side.
+
+## Car radio mode 🚗
+
+Click the **car button** in the top bar, or press **Ctrl+Shift+R** (Cmd+Shift+R on a Mac). The window turns into a single-DIN car stereo with no title bar; drag it by its body to move it. Press **Esc** or the ✕ in the corner to go back.
+
+| Control | Press | Hold |
+|---|---|---|
+| **Knob** | Play / pause (or pick in LIST) | Scroll or drag to turn: volume 0–35 |
+| **SRC** | Next Spotify Connect device | Power off (pauses) |
+| **DISP** | Title → artist → album → time → clock → **lyrics** → **spectrum** | Light colour: red, pink, blue, green, amber, white, **rainbow** |
+| **BAND** | Preset mode (P-CH) / back out of LIST | Dimmer |
+| **EQ** | Next equaliser preset (Winamp's presets) → off | **LIST**: choose a playlist with the knob |
+| **◀◀ ▶▶** | Previous / next track | Rewind / fast-forward 10 s |
+| **1 / 2** | Previous / next playlist | Store preset |
+| **3** | Like / unlike the song | Store preset |
+| **4** | Play / pause | Store preset |
+| **5 / 6** | Shuffle / repeat | Store preset |
+
+In preset mode, buttons 1–6 play what you stored on them.
+Keyboard: ↑/↓ volume, ←/→ track, Space play/pause, 1–6, Esc to leave.
+The equaliser and the spectrum use the sound of the built-in player on this computer. Music playing on another device can be controlled, but its sound never reaches ViceTune.
+
+## Everything else
+
+Library, search, lyrics, Spotify Connect, queue, themes, the Winamp mini player (**Ctrl+M**) and MilkDrop visuals all come from Spotifast. Its original README is kept in [docs/SPOTIFAST-README.md](docs/SPOTIFAST-README.md).
+
+## Building it yourself
+
+Install Rust (the version in `rust-toolchain.toml`) and, on Windows, Visual Studio Build Tools with C++, then run:
+
+```
+cargo build --release
+```
+
+The program is `target/release/vicetune(.exe)`.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Original work © Carmine Paolino (Spotifast); ViceTune changes © AperTureGX.
