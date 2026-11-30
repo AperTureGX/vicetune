@@ -90,12 +90,23 @@ jobs:
           Pop-Location
           "zip=dist/$stem.zip" >> $env:GITHUB_OUTPUT
 
+      # The updater installs only releases whose checksums.txt is signed
+      # with ViceTune's key, kept in the VICETUNE_SIGNING_KEY secret.
+      - name: Sign the checksums
+        shell: pwsh
+        env:
+          VICETUNE_SIGNING_KEY: ${{ secrets.VICETUNE_SIGNING_KEY }}
+        run: |
+          python -m pip install --quiet --disable-pip-version-check cryptography
+          python .github/scripts/sign-checksums.py dist/checksums.txt dist/checksums.txt.sig
+
       - uses: actions/upload-artifact@v4
         with:
           name: ViceTune-${{ steps.version.outputs.version }}-windows-x64
           path: |
             ${{ steps.package.outputs.zip }}
             dist/checksums.txt
+            dist/checksums.txt.sig
           if-no-files-found: error
 
       - name: Publish the release
@@ -109,5 +120,5 @@ jobs:
           gh release delete latest --yes --cleanup-tag 2>$null
           $global:LASTEXITCODE = 0
           $notes = "ViceTune $version for Windows. Already have ViceTune 1.0 or newer? It updates itself. Otherwise download the zip, unzip it and run vicetune.exe."
-          gh release create "v$version" "${{ steps.package.outputs.zip }}" dist/checksums.txt `
+          gh release create "v$version" "${{ steps.package.outputs.zip }}" dist/checksums.txt dist/checksums.txt.sig `
             --title "ViceTune $version" --notes $notes --target $env:GITHUB_SHA --latest

@@ -44,10 +44,11 @@ pub const CONFIG: UpdateConfig = UpdateConfig {
         executable_names: &["ViceTune"],
         legacy_bundle_names: &[],
     },
-    // ViceTune's releases come from its own GitHub repository, whose
-    // checksums.txt is trusted as GitHub serves it over HTTPS (Spotifast's
-    // signing key is not ViceTune's). Each download is checked against it.
-    publisher_key: None,
+    // ViceTune's releases sign checksums.txt with ViceTune's own Ed25519
+    // key (the VICETUNE_SIGNING_KEY secret, see .github/scripts/
+    // sign-checksums.py); an update installs only when that signature
+    // verifies with this public key.
+    publisher_key: Some(include_str!("../assets/vicetune-update-public-key.hex")),
     // Releases build their AppImages before publishing, so the signed
     // checksums.txt lists them (#737): an AppImage replaces itself with the
     // next one.
