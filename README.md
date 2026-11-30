@@ -50,7 +50,7 @@ The equaliser and the spectrum use the sound of the built-in player on this comp
 
 The player bar has its own visualizer behind the controls. **Click any empty space in the bar** to step through the modes: Spectrum, Waveform and four neon scenes in a Vice City sunset palette:
 
-- **Vice Sunset:** a striped retro sun that swells with the bass, palm trees swaying, and a neon grid rushing to the horizon faster as the music gets louder.
+- **Vice Sunset:** a golden-hour beach: the sun sinking into the sea under lit clouds, its glitter path on the water following the spectrum, a far-off skyline with twinkling windows and palm silhouettes swaying with the bass.
 - **Neon Skyline:** a night city whose towers rise with the spectrum, windows lighting up with the loudness, mirrored in rippling water.
 - **Ocean Drive:** a sun setting into the sea, with neon waves traced by the music's own waveform and sparkles on the crests.
 - **Neon Signs:** the spectrum as glowing neon tubes, reflected on a wet street.

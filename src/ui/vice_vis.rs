@@ -135,112 +135,235 @@ fn neon_line(painter: &Painter, points: Vec<Pos2>, colour: Color32, width: f32, 
 
 // ---------------------------------------------------------------- Vice Sunset
 
-/// A striped sun over a neon grid running to the horizon, between palms.
-pub fn sunset(painter: &Painter, rect: Rect, audio: &Audio, strength: f32) {
-    let s = strength;
-    let horizon = rect.top() + rect.height() * 0.6;
+/// A soft round glow: `inner` at the centre fading through `mid` to nothing
+/// at the edge of an ellipse of radii `rx` and `ry`.
+fn radial(painter: &Painter, center: Pos2, rx: f32, ry: f32, inner: Color32, mid: Color32) {
     let mut mesh = Mesh::default();
-    // Sky: night overhead to a hot glow on the horizon.
-    let sky_mid = rect.top() + rect.height() * 0.32;
-    shaded(&mut mesh, Rect::from_x_y_ranges(rect.x_range(), rect.top()..=sky_mid), fade(NIGHT, 0.30 * s), fade(DUSK, 0.28 * s));
-    shaded(&mut mesh, Rect::from_x_y_ranges(rect.x_range(), sky_mid..=horizon), fade(DUSK, 0.28 * s), fade(PINK, 0.26 * s));
-    // Ground: dark violet, darker towards us.
-    shaded(&mut mesh, Rect::from_x_y_ranges(rect.x_range(), horizon..=rect.bottom()), fade(DUSK, 0.40 * s), fade(INK, 0.45 * s));
-
-    // The sun, sliced by bands that drift down; it swells with the bass.
-    let cx = rect.center().x;
-    let radius = rect.height() * (0.52 + audio.bass * 0.14);
-    let top = horizon - radius;
-    let rows = (horizon - top).ceil().max(1.0) as usize;
-    for row in 0..rows {
-        let y = top + row as f32;
-        let dy = horizon - y;
-        let half = (radius * radius - (radius - (y - top)).powi(2)).max(0.0).sqrt();
-        if half < 0.5 {
-            continue;
-        }
-        let depth = 1.0 - dy / radius; // 0 at the top of the sun, 1 at the horizon
-        // The slices: gaps that widen towards the horizon.
-        if depth > 0.42 {
-            let period = 7.0;
-            let gap = (depth - 0.42) / 0.58 * period * 0.62;
-            let phase = (y - horizon + audio.travel * 14.0).rem_euclid(period);
-            if phase < gap {
-                continue;
-            }
-        }
-        let colour = mix(GOLD, PINK, depth.powf(0.9));
-        shaded(&mut mesh, Rect::from_x_y_ranges(cx - half..=cx + half, y..=y + 1.0), fade(colour, 0.50 * s), fade(colour, 0.50 * s));
+    let steps = 48u32;
+    mesh.colored_vertex(center, inner);
+    for step in 0..steps {
+        let a = step as f32 / steps as f32 * std::f32::consts::TAU;
+        mesh.colored_vertex(center + vec2(a.cos() * rx * 0.45, a.sin() * ry * 0.45), mid);
+    }
+    for step in 0..steps {
+        let a = step as f32 / steps as f32 * std::f32::consts::TAU;
+        mesh.colored_vertex(center + vec2(a.cos() * rx, a.sin() * ry), Color32::TRANSPARENT);
+    }
+    for step in 0..steps {
+        let next = (step + 1) % steps;
+        mesh.add_triangle(0, 1 + step, 1 + next);
+        let (a, b) = (1 + step, 1 + next);
+        let (c, d) = (1 + steps + step, 1 + steps + next);
+        mesh.add_triangle(a, c, d);
+        mesh.add_triangle(a, d, b);
     }
     painter.add(Shape::mesh(mesh));
-    // The sun's haze
-    for (scale, alpha) in [(1.9, 0.05), (1.45, 0.07), (1.15, 0.08)] {
-        painter.circle_filled(pos2(cx, horizon), radius * scale, fade(HOT_PINK, alpha * s * (0.7 + audio.bass * 0.6)));
-    }
-    // Hide the haze below the horizon behind the ground again.
-    painter.rect_filled(Rect::from_x_y_ranges(rect.x_range(), horizon..=rect.bottom()), 0.0, fade(INK, 0.25 * s));
-
-    // The grid: lines rushing towards us, and rays from the vanishing point.
-    let depth = rect.bottom() - horizon;
-    let lines = 9;
-    for line in 0..lines {
-        let t = ((line as f32 + audio.travel * 3.0) / lines as f32).rem_euclid(1.0);
-        let y = horizon + depth * t.powf(2.2);
-        let alpha = (0.12 + 0.5 * t) * (0.7 + audio.energy * 0.6);
-        painter.hline(rect.x_range(), y, Stroke::new(1.0 + t, fade(CYAN, alpha * s)));
-    }
-    let rays = 26;
-    for ray in -rays..=rays {
-        let spread = ray as f32 / rays as f32;
-        let bottom_x = cx + spread * rect.width() * 1.4;
-        let top_x = cx + spread * rect.width() * 0.08;
-        painter.line_segment([pos2(top_x, horizon), pos2(bottom_x, rect.bottom())], Stroke::new(1.0, fade(CYAN, 0.30 * s)));
-    }
-    painter.hline(rect.x_range(), horizon, Stroke::new(1.5, fade(HOT_PINK, 0.65 * s)));
-
-    // Palms at either end, swaying with the bass.
-    let sway = (audio.time * 1.1).sin() * 0.05 + audio.bass * 0.12;
-    palm(painter, pos2(rect.left() + rect.width() * 0.05, rect.bottom()), rect.height() * 0.95, sway, s);
-    palm(painter, pos2(rect.left() + rect.width() * 0.13, rect.bottom()), rect.height() * 0.7, sway * 0.8, s);
-    palm(painter, pos2(rect.right() - rect.width() * 0.06, rect.bottom()), rect.height() * 1.0, -sway, s);
-    palm(painter, pos2(rect.right() - rect.width() * 0.15, rect.bottom()), rect.height() * 0.65, -sway * 0.8, s);
 }
 
-/// A palm silhouette: a leaning trunk and drooping fronds.
-fn palm(painter: &Painter, foot: Pos2, height: f32, sway: f32, s: f32) {
-    let colour = fade(INK, 0.92 * s.min(1.0));
-    let lean = if sway >= 0.0 { 1.0 } else { -1.0 };
-    let crown = foot + vec2(lean * height * 0.16 + sway * height * 0.3, -height);
-    let segments = 10;
+/// A vertical run of colour stops (`(position from 0 to 1, colour)`).
+fn stops(mesh: &mut Mesh, rect: Rect, stops: &[(f32, Color32)]) {
+    for pair in stops.windows(2) {
+        let (t0, c0) = pair[0];
+        let (t1, c1) = pair[1];
+        let y0 = rect.top() + rect.height() * t0;
+        let y1 = rect.top() + rect.height() * t1;
+        shaded(mesh, Rect::from_x_y_ranges(rect.x_range(), y0..=y1), c0, c1);
+    }
+}
+
+/// A golden-hour beach: a sky running from indigo to gold, lit clouds, the
+/// sun sinking into the sea with its glitter path on the water, a far-off
+/// skyline, and palm silhouettes. The sun's glow breathes with the bass,
+/// the glitter on the water follows the spectrum, and the palms sway.
+pub fn sunset(painter: &Painter, rect: Rect, audio: &Audio, strength: f32) {
+    let s = strength;
+    let h = rect.height();
+    let horizon = rect.top() + h * 0.62;
+    let sun_x = rect.left() + rect.width() * 0.62;
+    let sky_rect = Rect::from_x_y_ranges(rect.x_range(), rect.top()..=horizon);
+    let sea_rect = Rect::from_x_y_ranges(rect.x_range(), horizon..=rect.bottom());
+
+    // The sky, in the colours of the last minutes of daylight.
+    let mut mesh = Mesh::default();
+    stops(
+        &mut mesh,
+        sky_rect,
+        &[
+            (0.0, fade(Color32::from_rgb(22, 14, 58), 0.55 * s)),
+            (0.35, fade(Color32::from_rgb(78, 34, 110), 0.50 * s)),
+            (0.62, fade(Color32::from_rgb(176, 58, 122), 0.48 * s)),
+            (0.84, fade(Color32::from_rgb(240, 106, 74), 0.46 * s)),
+            (1.0, fade(Color32::from_rgb(255, 178, 92), 0.50 * s)),
+        ],
+    );
+    // The sea, reflecting the sky but darker, deepening towards us.
+    stops(
+        &mut mesh,
+        sea_rect,
+        &[
+            (0.0, fade(Color32::from_rgb(150, 62, 96), 0.50 * s)),
+            (0.25, fade(Color32::from_rgb(70, 30, 86), 0.52 * s)),
+            (1.0, fade(Color32::from_rgb(12, 8, 30), 0.62 * s)),
+        ],
+    );
+    painter.add(Shape::mesh(mesh));
+
+    // The sun's glow over the sky, swelling a little with the bass.
+    let breath = 1.0 + audio.bass * 0.35;
+    radial(painter, pos2(sun_x, horizon), h * 2.4 * breath, h * 0.95 * breath, fade(Color32::from_rgb(255, 150, 80), 0.30 * s), fade(Color32::from_rgb(255, 110, 90), 0.12 * s));
+    radial(painter, pos2(sun_x, horizon), h * 0.75 * breath, h * 0.55 * breath, fade(Color32::from_rgb(255, 214, 140), 0.45 * s), fade(Color32::from_rgb(255, 160, 90), 0.22 * s));
+
+    // Clouds: long thin streaks, lit from below, drifting slowly.
+    let drift = audio.time * 3.0;
+    for cloud in 0..7u32 {
+        let y = rect.top() + h * (0.12 + hash(cloud * 11) * 0.38);
+        let length = rect.width() * (0.10 + hash(cloud * 13) * 0.16);
+        let x = rect.left() + ((hash(cloud * 17) * rect.width() * 1.3 + drift * (0.5 + hash(cloud) * 0.8)) % (rect.width() * 1.3)) - rect.width() * 0.15;
+        let near = 1.0 - ((x - sun_x).abs() / rect.width()).min(1.0);
+        let lit = mix(Color32::from_rgb(150, 70, 140), Color32::from_rgb(255, 170, 120), near);
+        radial(painter, pos2(x, y), length, h * (0.035 + hash(cloud * 19) * 0.03), fade(lit, 0.38 * s), fade(lit, 0.20 * s));
+        radial(painter, pos2(x + length * 0.2, y - h * 0.02), length * 0.6, h * 0.025, fade(Color32::from_rgb(60, 30, 80), 0.20 * s), fade(Color32::from_rgb(60, 30, 80), 0.08 * s));
+    }
+
+    // The sun itself, half set: a bright core with a warm rim.
+    let radius = h * 0.2;
+    let mut disk = Mesh::default();
+    let steps = 40;
+    disk.colored_vertex(pos2(sun_x, horizon - radius * 0.2), fade(Color32::from_rgb(255, 246, 214), 0.90 * s.min(1.1)));
+    for step in 0..=steps {
+        let a = std::f32::consts::PI + step as f32 / steps as f32 * std::f32::consts::PI;
+        disk.colored_vertex(pos2(sun_x + a.cos() * radius, horizon + a.sin() * radius), fade(Color32::from_rgb(255, 150, 70), 0.85 * s.min(1.1)));
+    }
+    for step in 0..steps as u32 {
+        disk.add_triangle(0, 1 + step, 2 + step);
+    }
+    painter.add(Shape::mesh(disk));
+
+    // A far-off skyline on the horizon, its windows twinkling.
+    let city_left = rect.left() + rect.width() * 0.2;
+    let city_right = rect.left() + rect.width() * 0.46;
+    let mut x = city_left;
+    let mut index = 0u32;
+    let mut city = Mesh::default();
+    let skyline = fade(Color32::from_rgb(38, 18, 54), 0.85 * s.min(1.1));
+    while x < city_right {
+        let width = 4.0 + hash(index * 5 + 1) * 9.0;
+        let height = h * (0.04 + hash(index * 5 + 2) * 0.14 * (1.0 - ((x - (city_left + city_right) / 2.0).abs() / (city_right - city_left))));
+        shaded(&mut city, Rect::from_min_max(pos2(x, horizon - height), pos2(x + width, horizon)), skyline, skyline);
+        // Some towers step in near the top; a few carry a spire.
+        if hash(index * 5 + 3) > 0.6 {
+            let step = height * (0.12 + hash(index * 5 + 4) * 0.2);
+            shaded(&mut city, Rect::from_min_max(pos2(x + width * 0.25, horizon - height - step), pos2(x + width * 0.75, horizon - height)), skyline, skyline);
+            if hash(index * 5 + 6) > 0.5 {
+                let top = horizon - height - step;
+                shaded(&mut city, Rect::from_min_max(pos2(x + width * 0.5 - 0.5, top - h * 0.05), pos2(x + width * 0.5 + 0.5, top)), skyline, skyline);
+            }
+        }
+        let windows = (height / 3.0) as u32;
+        for row in 0..windows {
+            let seed = index * 97 + row * 7 + (audio.time * 0.7) as u32 * (hash(index + row) > 0.85) as u32;
+            if hash(seed) > 0.72 - audio.energy * 0.2 {
+                let y = horizon - height + 1.5 + row as f32 * 3.0;
+                shaded(&mut city, Rect::from_min_size(pos2(x + 1.0 + hash(seed + 1) * (width - 2.5), y), vec2(1.0, 1.0)), fade(GOLD, 0.7 * s), fade(GOLD, 0.7 * s));
+            }
+        }
+        x += width + 0.5;
+        index += 1;
+    }
+    painter.add(Shape::mesh(city));
+
+    // The glitter path: the sun's light broken on the waves, wider and
+    // brighter where the music is, row by row towards us.
+    let rows = 14;
+    for row in 0..rows {
+        let t = row as f32 / rows as f32;
+        let y = horizon + 1.5 + (rect.bottom() - horizon - 2.0) * t.powf(1.4);
+        let level = audio.level_at(t * 0.6);
+        let spread = radius * (0.9 + t * 2.4) * (0.75 + level * 0.9);
+        let dashes = 3 + (t * 6.0) as u32;
+        for dash in 0..dashes {
+            let seed = row as u32 * 131 + dash * 17 + (audio.travel * 9.0) as u32;
+            let offset = (hash(seed) * 2.0 - 1.0) * spread;
+            let length = (3.0 + hash(seed + 3) * 10.0) * (1.0 + t);
+            let warm = mix(Color32::from_rgb(255, 236, 190), Color32::from_rgb(255, 140, 80), t);
+            let alpha = (0.35 + level * 0.5) * (1.0 - (offset.abs() / spread.max(1.0)) * 0.7) * s;
+            painter.line_segment([pos2(sun_x + offset - length / 2.0, y), pos2(sun_x + offset + length / 2.0, y)], Stroke::new(1.0 + t * 0.8, fade(warm, alpha)));
+        }
+    }
+    // Swell lines across the water, catching the sky's colour.
+    for line in 0..6 {
+        let t = (line as f32 + (audio.travel * 0.8).fract()) / 6.0;
+        let y = horizon + (rect.bottom() - horizon) * t.powf(1.6);
+        let mut x = rect.left() - 30.0 + ((line * 53) % 40) as f32;
+        while x < rect.right() {
+            let length = 18.0 + hash(line as u32 * 7 + x as u32) * 50.0;
+            painter.line_segment([pos2(x, y), pos2(x + length, y)], Stroke::new(1.0, fade(Color32::from_rgb(255, 120, 150), 0.10 * s * (1.0 - t * 0.5))));
+            x += length + 30.0;
+        }
+    }
+    painter.hline(rect.x_range(), horizon, Stroke::new(1.0, fade(Color32::from_rgb(255, 196, 140), 0.45 * s)));
+
+    // Palms at either end, swaying with the bass.
+    let sway = (audio.time * 0.9).sin() * 0.035 + audio.bass * 0.09;
+    palm(painter, pos2(rect.left() + rect.width() * 0.035, rect.bottom() + 2.0), h * 0.86, sway, 1.0, s);
+    palm(painter, pos2(rect.left() + rect.width() * 0.105, rect.bottom() + 2.0), h * 0.66, sway * 0.85, -0.6, s);
+    palm(painter, pos2(rect.right() - rect.width() * 0.04, rect.bottom() + 2.0), h * 0.9, -sway, -1.0, s);
+    palm(painter, pos2(rect.right() - rect.width() * 0.12, rect.bottom() + 2.0), h * 0.62, -sway * 0.85, 0.5, s);
+}
+
+/// A palm silhouette: a ringed, curving trunk and a crown of arching fronds,
+/// each a stem with leaflets hanging from both sides.
+fn palm(painter: &Painter, foot: Pos2, height: f32, sway: f32, lean: f32, s: f32) {
+    let colour = fade(Color32::from_rgb(10, 4, 18), 0.95 * s.min(1.05));
+    let crown = foot + vec2(lean * height * 0.22 + sway * height * 0.35, -height);
+    // Trunk: a gentle S-curve, thick at the foot, with ring marks.
+    let segments = 16;
     let trunk: Vec<Pos2> = (0..=segments)
         .map(|i| {
             let t = i as f32 / segments as f32;
-            let bow = (t * std::f32::consts::PI).sin() * height * 0.05 * lean;
-            foot + (crown - foot) * t + vec2(bow, 0.0)
+            let bow = (t * std::f32::consts::PI).sin() * height * 0.07 * lean.signum();
+            let base = foot + (crown - foot) * t;
+            base + vec2(bow * (1.0 - t * 0.5), 0.0)
         })
         .collect();
-    for pair in trunk.windows(2) {
-        let t = (pair[0].y - foot.y).abs() / height;
-        painter.line_segment([pair[0], pair[1]], Stroke::new(height * (0.055 - t * 0.025), colour));
-    }
-    // Fronds fan out from the crown and droop at the tips.
-    let fronds = [-2.6, -2.15, -1.7, -1.35, -0.95, -0.5, -0.1];
-    for (index, base) in fronds.iter().enumerate() {
-        let angle = base + sway * 1.6 + (index as f32 * 1.7 + sway * 10.0).sin() * 0.03;
-        let length = height * (0.42 + 0.08 * ((index % 3) as f32));
-        let dir = vec2(angle.cos(), angle.sin());
-        let points: Vec<Pos2> = (0..=8)
-            .map(|i| {
-                let t = i as f32 / 8.0;
-                crown + dir * length * t + vec2(0.0, length * 0.55 * t * t)
-            })
-            .collect();
-        for (i, pair) in points.windows(2).enumerate() {
-            let width = height * 0.05 * (1.0 - i as f32 / 8.0) + 0.8;
-            painter.line_segment([pair[0], pair[1]], Stroke::new(width, colour));
+    for (i, pair) in trunk.windows(2).enumerate() {
+        let t = i as f32 / segments as f32;
+        let width = height * (0.05 - t * 0.022);
+        painter.line_segment([pair[0], pair[1]], Stroke::new(width, colour));
+        if i % 2 == 0 {
+            let across = (pair[1] - pair[0]).normalized().rot90() * width * 0.55;
+            painter.line_segment([pair[0] - across, pair[0] + across], Stroke::new(0.8, fade(Color32::from_rgb(40, 18, 40), 0.6 * s)));
         }
     }
-    painter.circle_filled(crown, height * 0.035, colour);
+    // Fronds
+    let fronds: [(f32, f32); 9] = [(-3.0, 0.95), (-2.6, 1.05), (-2.2, 0.9), (-1.85, 0.8), (-1.5, 0.55), (-1.15, 0.8), (-0.8, 0.9), (-0.45, 1.05), (-0.05, 0.95)];
+    for (index, (base, reach)) in fronds.iter().enumerate() {
+        let flutter = (sway * 9.0 + index as f32 * 1.3).sin() * 0.04;
+        let angle = base + sway * 1.4 + flutter;
+        let length = height * 0.5 * reach;
+        let dir = vec2(angle.cos(), angle.sin());
+        let droop = length * 0.65;
+        let point = |t: f32| crown + dir * length * t + vec2(0.0, droop * t * t);
+        let steps = 14;
+        let mut previous = point(0.0);
+        for step in 1..=steps {
+            let t = step as f32 / steps as f32;
+            let here = point(t);
+            painter.line_segment([previous, here], Stroke::new((height * 0.018 * (1.0 - t)).max(0.7), colour));
+            // Leaflets on both sides, longest mid-frond, hanging down.
+            if step > 1 {
+                let along = (here - previous).normalized();
+                let side = along.rot90();
+                let leaf = height * 0.13 * (t * std::f32::consts::PI).sin() + 1.0;
+                for sign in [-1.0f32, 1.0] {
+                    let tip = here + (side * sign * 0.75 + along * 0.35 + vec2(0.0, 0.85)).normalized() * leaf;
+                    painter.line_segment([here, tip], Stroke::new(1.1, colour));
+                }
+            }
+            previous = here;
+        }
+    }
+    painter.circle_filled(crown, height * 0.03, colour);
 }
 
 // ---------------------------------------------------------------- Neon Skyline
