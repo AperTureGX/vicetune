@@ -83,20 +83,46 @@ pub struct HomeSettings {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PlayerBarVis {
-    #[default]
     Off,
     Spectrum,
     Waveform,
+    /// ViceTune's neon scenes (`crate::ui::vice_vis`).
+    #[default]
+    ViceSunset,
+    NeonSkyline,
+    OceanDrive,
+    NeonSigns,
 }
 
 impl PlayerBarVis {
-    /// The mode a click on the player bar moves to: spectrum, waveform,
-    /// then off, as Winamp's visualizer cycles.
+    /// Every mode, in the order a click on the player bar steps through them.
+    pub const ALL: [Self; 7] = [
+        Self::Off,
+        Self::Spectrum,
+        Self::Waveform,
+        Self::ViceSunset,
+        Self::NeonSkyline,
+        Self::OceanDrive,
+        Self::NeonSigns,
+    ];
+
+    /// The mode a click on the player bar moves to: through every mode and
+    /// back to off, as Winamp's visualizer cycles.
     pub fn next(self) -> Self {
+        let index = Self::ALL.iter().position(|mode| *mode == self).unwrap_or(0);
+        Self::ALL[(index + 1) % Self::ALL.len()]
+    }
+
+    /// The mode's name, untranslated (pass it through `gettext`).
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Off => Self::Spectrum,
-            Self::Spectrum => Self::Waveform,
-            Self::Waveform => Self::Off,
+            Self::Off => "Off",
+            Self::Spectrum => "Spectrum",
+            Self::Waveform => "Waveform",
+            Self::ViceSunset => "Vice Sunset",
+            Self::NeonSkyline => "Neon Skyline",
+            Self::OceanDrive => "Ocean Drive",
+            Self::NeonSigns => "Neon Signs",
         }
     }
 }
@@ -531,7 +557,7 @@ impl Default for Settings {
             theme_pair: crate::theme::ThemePair::default(),
             home: HomeSettings::default(),
             accent_from_art: true,
-            player_bar_vis: PlayerBarVis::Off,
+            player_bar_vis: PlayerBarVis::ViceSunset,
             player_bar_vis_click: true,
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
             volume: (u16::MAX as u32 * 70 / 100) as u16,
@@ -1542,7 +1568,7 @@ mod tests {
     fn the_player_bar_visualizer_is_opt_in_and_round_trips() {
         use super::PlayerBarVis;
         let settings: Settings = serde_json::from_str("{}").unwrap();
-        assert_eq!(settings.player_bar_vis, PlayerBarVis::Off);
+        assert_eq!(settings.player_bar_vis, PlayerBarVis::ViceSunset);
         assert!(settings.player_bar_vis_click);
         let disabled = Settings {
             player_bar_vis_click: false,
@@ -1564,7 +1590,8 @@ mod tests {
         assert_eq!(spectrum.player_bar_vis, PlayerBarVis::Spectrum);
         assert_eq!(PlayerBarVis::Off.next(), PlayerBarVis::Spectrum);
         assert_eq!(PlayerBarVis::Spectrum.next(), PlayerBarVis::Waveform);
-        assert_eq!(PlayerBarVis::Waveform.next(), PlayerBarVis::Off);
+        assert_eq!(PlayerBarVis::Waveform.next(), PlayerBarVis::ViceSunset);
+        assert_eq!(PlayerBarVis::NeonSigns.next(), PlayerBarVis::Off);
     }
 
     #[test]

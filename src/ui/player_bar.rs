@@ -76,9 +76,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 // rect, and this one spans the bar: offer it only while the empty
                 // space itself is hovered, not the controls over it.
                 let empty = if empty.hovered() {
-                    empty.on_hover_text_at_pointer(gettext(
-                        app.locale,
-                        "Click to change the visualizer",
+                    let current = gettext(app.locale, app.settings.player_bar_vis.label());
+                    let next = gettext(app.locale, app.settings.player_bar_vis.next().label());
+                    empty.on_hover_text_at_pointer(format!(
+                        "{current}. {}",
+                        gettext(app.locale, "Click for {next}").replace("{next}", &next)
                     ))
                 } else {
                     empty
@@ -153,6 +155,39 @@ fn visualizer(app: &mut App, ui: &egui::Ui, rect: Rect, now: Option<&NowPlaying>
                 .step(&samples, std::time::Instant::now());
             let peaks = app.player_bar_analyser.peaks();
             spectrum(&painter, rect, &levels, &peaks, &colours, strength);
+            sounding || !app.player_bar_analyser.settled()
+        }
+        PlayerBarVis::ViceSunset | PlayerBarVis::NeonSkyline | PlayerBarVis::NeonSigns | PlayerBarVis::OceanDrive => {
+            use crate::ui::vice_vis;
+            let samples = if sounding {
+                app.winamp
+                    .tap
+                    .window(vis::WIDE_SAMPLES, app.visualizer_lag())
+            } else {
+                Vec::new()
+            };
+            let levels = app
+                .player_bar_analyser
+                .step(&samples, std::time::Instant::now());
+            let peaks = app.player_bar_analyser.peaks();
+            // Ocean Drive's waves follow the waveform itself.
+            let trace = if sounding && mode == PlayerBarVis::OceanDrive {
+                let count = 240;
+                let wave = app
+                    .winamp
+                    .tap
+                    .window(count * vis::SCOPE_STEP, app.visualizer_lag());
+                vis::scope_line(&wave, count)
+            } else {
+                Vec::new()
+            };
+            let audio = vice_vis::Audio::new(ui.ctx(), &levels, &peaks, &trace, sounding);
+            match mode {
+                PlayerBarVis::ViceSunset => vice_vis::sunset(&painter, rect, &audio, strength),
+                PlayerBarVis::NeonSkyline => vice_vis::skyline(&painter, rect, &audio, strength),
+                PlayerBarVis::OceanDrive => vice_vis::ocean(&painter, rect, &audio, strength),
+                _ => vice_vis::signs(&painter, rect, &audio, strength),
+            }
             sounding || !app.player_bar_analyser.settled()
         }
         PlayerBarVis::Waveform => {

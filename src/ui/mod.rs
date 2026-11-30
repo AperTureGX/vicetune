@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 pub mod artist;
 pub mod car_radio;
+pub mod vice_vis;
 pub mod collection;
 pub(crate) mod devices;
 mod dialogs;

@@ -46,6 +46,17 @@ In preset mode, buttons 1–6 play what you stored on them.
 Keyboard: ↑/↓ volume, ←/→ track, Space play/pause, 1–6, Esc to leave.
 The equaliser and the spectrum use the sound of the built-in player on this computer. Music playing on another device can be controlled, but its sound never reaches ViceTune.
 
+## Neon visualizer
+
+The player bar has its own visualizer behind the controls. **Click any empty space in the bar** to step through the modes: Spectrum, Waveform and four neon scenes in a Vice City sunset palette:
+
+- **Vice Sunset:** a striped retro sun that swells with the bass, palm trees swaying, and a neon grid rushing to the horizon faster as the music gets louder.
+- **Neon Skyline:** a night city whose towers rise with the spectrum, windows lighting up with the loudness, mirrored in rippling water.
+- **Ocean Drive:** a sun setting into the sea, with neon waves traced by the music's own waveform and sparkles on the crests.
+- **Neon Signs:** the spectrum as glowing neon tubes, reflected on a wet street.
+
+Hover the bar to see the current scene and the next one. **Settings → Appearance** lists them all too. The scenes move with the music played on this computer; with music on another device they rest in place.
+
 ## Everything else
 
 Library, search, lyrics, Spotify Connect, queue, themes, the Winamp mini player (**Ctrl+M**) and MilkDrop visuals all come from Spotifast. Its original README is kept in [docs/SPOTIFAST-README.md](docs/SPOTIFAST-README.md).

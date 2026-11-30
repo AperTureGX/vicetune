@@ -1461,11 +1461,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             );
             {
                 use crate::settings::PlayerBarVis;
-                let choices = [
-                    (PlayerBarVis::Off, gettext(locale, "Off")),
-                    (PlayerBarVis::Spectrum, gettext(locale, "Spectrum")),
-                    (PlayerBarVis::Waveform, gettext(locale, "Waveform")),
-                ];
+                let choices = PlayerBarVis::ALL.map(|mode| (mode, gettext(locale, mode.label())));
                 let choice_gap = 6.0;
                 let choices_width = choices
                     .iter()
@@ -3063,7 +3059,7 @@ mod tests {
         assert_eq!(
             RELEASE_NOTES_URL,
             format!(
-                "https://github.com/crmne/spotifast/releases/tag/v{}",
+                "https://github.com/AperTureGX/vicetune/releases/tag/v{}",
                 env!("CARGO_PKG_VERSION")
             )
         );
