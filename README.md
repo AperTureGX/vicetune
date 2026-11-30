@@ -75,4 +75,4 @@ The program is `target/release/vicetune(.exe)`.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Original work © Carmine Paolino (Spotifast); ViceTune changes © AperTureGX.
+MIT, see [LICENSE](LICENSE). Original work © ViceTune AperTureGX.
