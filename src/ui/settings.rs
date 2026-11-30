@@ -1319,6 +1319,20 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ),
         pair_row(fastframe_theme::Base::Light),
         pair_row(fastframe_theme::Base::Dark),
+        RowText::new(
+            gettext(locale, "ViceTune colours"),
+            gettext(
+                locale,
+                "Recolour the whole app to match a neon scene. Time of day shows Ocean by day, Sunset in the evening and Vice Night after dark.",
+            ),
+        ),
+        RowText::new(
+            gettext(locale, "Discord status"),
+            gettext(
+                locale,
+                "Show \"Listening to\" the song playing on your Discord profile while the Discord app is open.",
+            ),
+        ),
     ];
     for index in [8, 9, 10] {
         appearance_rows[index].available &= visualizers;
@@ -1432,6 +1446,64 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     pair_picker(app, ui, base, &row.title);
                 });
             }
+            {
+                use crate::settings::ViceTheme;
+                let choices = ViceTheme::ALL.map(|mode| (mode, gettext(locale, mode.label())));
+                let choice_gap = 6.0;
+                let choices_width = choices
+                    .iter()
+                    .map(|(_, label)| theme::soft_button_width(ui, label))
+                    .sum::<f32>()
+                    + choice_gap * (choices.len() - 1) as f32;
+                filtered_row_sized(
+                    ui,
+                    &palette,
+                    &needle,
+                    &appearance,
+                    &appearance_rows[13],
+                    choices_width,
+                    |ui| {
+                        let mut choose = |ui: &mut egui::Ui, mode: ViceTheme, label: &str| {
+                            let selected = app.settings.vice_theme == mode;
+                            if theme::soft_button(ui, &palette, None, label, selected).clicked()
+                                && !selected
+                            {
+                                app.actions.push(Action::SetViceTheme(mode));
+                            }
+                        };
+                        if ui.available_width() >= choices_width {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = choice_gap;
+                                for (mode, label) in choices.iter().rev() {
+                                    choose(ui, *mode, label);
+                                }
+                            });
+                        } else {
+                            ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                                ui.spacing_mut().item_spacing.y = choice_gap;
+                                for (mode, label) in &choices {
+                                    choose(ui, *mode, label);
+                                }
+                            });
+                        }
+                    },
+                );
+            }
+            filtered_row(
+                ui,
+                &palette,
+                &needle,
+                &appearance,
+                &appearance_rows[14],
+                |ui| {
+                    let label = gettext(locale, "Discord status");
+                    if widgets::switch(ui, &palette, &label, &mut app.settings.discord_status)
+                        .changed()
+                    {
+                        changed = true;
+                    }
+                },
+            );
             filtered_row(
                 ui,
                 &palette,

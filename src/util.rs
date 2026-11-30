@@ -370,7 +370,7 @@ pub fn greeting(locale: Locale) -> Cow<'static, str> {
     }
 }
 
-fn local_hour() -> u8 {
+pub fn local_hour() -> u8 {
     jiff::Zoned::now().hour() as u8
 }
 

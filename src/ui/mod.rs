@@ -13,6 +13,8 @@ pub mod home;
 mod keys;
 pub mod library;
 pub mod login;
+mod karaoke;
+mod dashboard;
 mod lyrics;
 pub mod new_releases;
 pub mod player_bar;
@@ -92,6 +94,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ),
             ),
         );
+    }
+    if app.karaoke || app.dashboard {
+        if app.karaoke {
+            karaoke::show(app, ui);
+        } else {
+            dashboard::show(app, ui);
+        }
+        devices::popup(app, ctx);
+        dialogs::show(app, ctx);
+        toasts(app, ctx, 20.0);
+        caption_buttons(ui, &app.palette, app.locale);
+        return;
     }
     player_bar::show(app, ui);
     if app.lyrics_fullscreen.is_some() {

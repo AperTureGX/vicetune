@@ -61,6 +61,32 @@ const COLORS: [(&str, [u8; 3]); 7] = [
 const RAINBOW: usize = 6;
 const DIMS: [f32; 3] = [1.0, 0.6, 0.3];
 
+/// Presets 1 to 6 are FM stations; recalling one tunes the dial to it.
+const STATIONS: [(&str, f32); 6] = [
+    ("VICE", 101.5),
+    ("NEON", 94.3),
+    ("PALM", 88.7),
+    ("OCEAN", 106.1),
+    ("SUNSET", 92.5),
+    ("NIGHT", 99.9),
+];
+/// How long the dial takes to settle on a station; the music starts part
+/// of the way through, under the static.
+const TUNE: Duration = Duration::from_millis(1100);
+const TUNE_PLAY: Duration = Duration::from_millis(550);
+
+/// A dial turning from one station to another.
+struct Tuning {
+    from: f32,
+    to: f32,
+    start: Instant,
+    /// What the preset plays; none for an empty one.
+    uri: Option<String>,
+    station: usize,
+    label: String,
+    played: bool,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mode {
     Title,
@@ -153,6 +179,11 @@ pub struct CarState {
     /// before Spotify reports the new level.
     pending_volume: Option<(u8, Instant)>,
     bars: [f32; 19],
+    /// Where the dial is, in MHz, and a turn under way.
+    freq: f32,
+    tuning: Option<Tuning>,
+    /// A message to show once the current one ends.
+    queued: Option<(String, u64)>,
 }
 
 impl Default for CarState {
@@ -179,6 +210,9 @@ impl Default for CarState {
             scroll_acc: 0.0,
             pending_volume: None,
             bars: [0.0; 19],
+            freq: 87.5,
+            tuning: None,
+            queued: None,
         }
     }
 }
@@ -560,6 +594,7 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
             turn(app, car, now.as_ref(), turns);
         }
     }
+    advance_tuning(app, car);
 
     // ---- paint ----
     let painter = ui.painter_at(full);
@@ -683,7 +718,16 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
                 car.say("BACK", 700);
             } else {
                 car.pmode = !car.pmode;
-                car.say(if car.pmode { "PRESET" } else { "MEDIA" }, 1000);
+                if car.pmode {
+                    let (name, freq) = STATIONS
+                        .iter()
+                        .copied()
+                        .find(|(_, freq)| (*freq - car.freq).abs() < 0.05)
+                        .unwrap_or(STATIONS[0]);
+                    car.say(format!("FM {name} {freq:.1}"), 1400);
+                } else {
+                    car.say("MEDIA", 1000);
+                }
             }
         }
         (Btn::Band, Ev::Hold) => {
@@ -730,7 +774,13 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
             car.say(">>", 500);
         }
         (Btn::Usb, Ev::Tap) => car.say("NO DEVICE", 1400),
-        (Btn::Num(n), Ev::Hold) => store_preset(app, car, now, n),
+        (Btn::Num(n), Ev::Hold) => {
+            store_preset(app, car, now, n);
+            if car.msg.as_ref().is_some_and(|(text, _)| text.ends_with("MEMO")) {
+                let (name, freq) = STATIONS[n as usize - 1];
+                car.say(format!("{name} {freq:.1} MEMO"), 1500);
+            }
+        }
         (Btn::Num(n), Ev::Tap) if car.pmode => recall_preset(app, car, n),
         (Btn::Num(1), Ev::Tap) => step_playlist(app, car, -1),
         (Btn::Num(2), Ev::Tap) => step_playlist(app, car, 1),
@@ -772,26 +822,39 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
     }
 }
 
-/// EQ steps through Winamp's presets, then off. It shapes the sound of the
-/// built-in player on this computer.
+/// EQ steps through ViceTune's sound modes, a few classic styles, then off,
+/// as a head unit's EQ key does. It shapes the sound of the built-in player
+/// on this computer.
+const RADIO_EQ: [&str; 9] = [
+    "Car Speakers",
+    "Bass Boost",
+    "Club Night",
+    "Rock",
+    "Pop",
+    "Dance",
+    "Live",
+    "Classical",
+    "Soft",
+];
+
 fn cycle_eq(app: &mut App, car: &mut CarState) {
-    let presets = &crate::eq::PRESETS[..crate::eq::WINAMP_PRESET_COUNT];
+    let presets = crate::eq::PRESETS;
+    let index_of = |name: &str| presets.iter().position(|preset| preset.name == name);
     let current = app
         .settings
         .eq_on
         .then(|| {
-            presets
-                .iter()
-                .position(|preset| preset.bands_db == app.settings.eq_bands_db)
+            RADIO_EQ.iter().position(|name| {
+                index_of(name).is_some_and(|index| presets[index].bands_db == app.settings.eq_bands_db)
+            })
         })
         .flatten();
-    // Flat (index 0) is the same as off, so the cycle skips it.
     let next = match current {
-        None | Some(0) => Some(1),
-        Some(index) if index + 1 < presets.len() => Some(index + 1),
+        None => Some(0),
+        Some(step) if step + 1 < RADIO_EQ.len() => Some(step + 1),
         Some(_) => None,
     };
-    match next {
+    match next.and_then(|step| index_of(RADIO_EQ[step])) {
         Some(index) => {
             app.actions.push(Action::ApplyEqPreset(index));
             car.say(format!("EQ {}", presets[index].name), 1600);
@@ -864,12 +927,44 @@ fn recall_preset(app: &mut App, car: &mut CarState, n: u8) {
         .get(n as usize - 1)
         .cloned()
         .flatten();
-    match preset {
-        Some(preset) => {
-            play_context(app, preset.uri);
-            car.say(format!("P{n} {}", preset.name), 2200);
+    let station = n as usize - 1;
+    let (_, freq) = STATIONS[station];
+    // The static is real sound when this computer plays; the dial turns
+    // either way.
+    crate::sink::play_static(TUNE.as_millis() as u32);
+    car.msg = None;
+    car.queued = None;
+    car.tuning = Some(Tuning {
+        from: car.freq,
+        to: freq,
+        start: Instant::now(),
+        label: preset.as_ref().map_or_else(|| "NO PRESET".to_owned(), |preset| preset.name.clone()),
+        uri: preset.map(|preset| preset.uri),
+        station,
+        played: false,
+    });
+    car.freq = freq;
+}
+
+/// Moves a dial turn along: starts the station's music under the static,
+/// then names the station and what is on it.
+fn advance_tuning(app: &mut App, car: &mut CarState) {
+    let Some(tuning) = &mut car.tuning else {
+        return;
+    };
+    let elapsed = tuning.start.elapsed();
+    if !tuning.played && elapsed >= TUNE_PLAY {
+        tuning.played = true;
+        if let Some(uri) = tuning.uri.clone() {
+            play_context(app, uri);
         }
-        None => car.say(format!("P{n} EMPTY"), 1200),
+    }
+    if elapsed >= TUNE {
+        let (name, freq) = STATIONS[tuning.station];
+        let label = tuning.label.clone();
+        car.tuning = None;
+        car.say(format!("{name} {freq:.1}"), 1300);
+        car.queued = Some((label, 1800));
     }
 }
 
@@ -1246,6 +1341,7 @@ fn paint_display(
         (500.0, "LIST", car.list.is_some()),
         (529.0, "EQ", eq_on),
         (551.0, "▶", playing),
+        (683.0, "FM", car.pmode || car.tuning.is_some()),
         (705.0, "RDM", shuffle),
         (737.0, if repeat == RepeatMode::Track { "RPT 1" } else { "RPT" }, repeat != RepeatMode::Off),
         (776.0, "SPTFY", true),
@@ -1296,6 +1392,17 @@ fn paint_display(
 
 type Grid = [[bool; ROWS]; COLS];
 
+/// A small stable pseudo-random number in 0..1.
+fn noise(seed: u32) -> f32 {
+    let mut x = seed ^ 0x9E37_79B9;
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7FEB_352D);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846C_A68B);
+    x ^= x >> 16;
+    (x & 0xFFFF) as f32 / 65535.0
+}
+
 /// What the dots show this frame, and how bright (the clock of a sleeping
 /// unit glows faintly).
 fn frame(car: &mut CarState, app: &mut App, now: Option<&NowPlaying>, time: f32) -> (Grid, f32) {
@@ -1305,13 +1412,38 @@ fn frame(car: &mut CarState, app: &mut App, now: Option<&NowPlaying>, time: f32)
         place(&mut grid, &clock, car, true);
         return (grid, 0.28);
     }
-    let message = match &car.msg {
+    if let Some(tuning) = &car.tuning {
+        // The dial sweeping, with a little overshoot as it settles, and
+        // flecks of noise that fade as the station comes in.
+        let t = (tuning.start.elapsed().as_secs_f32() / TUNE.as_secs_f32()).min(1.0);
+        let ease = 1.0 - (1.0 - t).powi(3);
+        let wobble = (t * 18.0).sin() * 0.25 * (1.0 - t);
+        let freq = tuning.from + (tuning.to - tuning.from) * ease + wobble;
+        place(&mut grid, &format!("FM {freq:5.1}"), car, true);
+        let seed = (time * 30.0) as u32;
+        for (x, column) in grid.iter_mut().enumerate() {
+            for (y, dot) in column.iter_mut().enumerate() {
+                let noise = noise(seed.wrapping_mul(2654435761) ^ (x as u32 * 977 + y as u32 * 131));
+                if noise < 0.14 * (1.0 - t) {
+                    *dot = !*dot;
+                }
+            }
+        }
+        return (grid, 1.0);
+    }
+    let mut message = match &car.msg {
         Some((text, until)) if Instant::now() < *until => Some(text.clone()),
         _ => {
             car.msg = None;
             None
         }
     };
+    if message.is_none() {
+        if let Some((text, ms)) = car.queued.take() {
+            car.say(text.clone(), ms);
+            message = Some(text);
+        }
+    }
     let greeting = match car.boot {
         Some(at) if at.elapsed() < Duration::from_millis(900) => Some("HELLO".to_owned()),
         Some(at) if at.elapsed() < Duration::from_millis(1900) => Some("SPOTIFY".to_owned()),
@@ -1600,5 +1732,19 @@ mod tests {
         assert_eq!(normalize("Café Æble"), "CAFE ÆBLE");
         assert_eq!(normalize("日本"), "??");
         assert_eq!(text_columns("AB").len(), 12);
+    }
+}
+
+#[cfg(test)]
+mod station_tests {
+    use super::*;
+
+    #[test]
+    fn six_stations_on_the_fm_band() {
+        assert_eq!(STATIONS.len(), PRESETS);
+        for (name, freq) in STATIONS {
+            assert!((87.5..=108.0).contains(&freq), "{name}");
+            assert_eq!(normalize(name), name, "{name} fits the display font");
+        }
     }
 }

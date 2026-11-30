@@ -92,6 +92,9 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
         } else {
             key(Modifiers::COMMAND, Key::H, Action::Open(Page::Home));
         }
+        // Shifted before plain, so Ctrl+Shift+L is never Ctrl+L.
+        key(Modifiers::COMMAND | Modifiers::SHIFT, Key::L, Action::SetKaraoke(!app.karaoke));
+        key(Modifiers::COMMAND | Modifiers::SHIFT, Key::D, Action::SetDashboard(!app.dashboard));
         key(Modifiers::COMMAND, Key::L, Action::Open(Page::LikedSongs));
         // Cmd+M minimises on macOS.
         if cfg!(target_os = "macos") {
@@ -217,6 +220,10 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             app.actions.push(Action::CloseDialog);
         } else if app.show_devices {
             app.show_devices = false;
+        } else if app.karaoke {
+            app.actions.push(Action::SetKaraoke(false));
+        } else if app.dashboard {
+            app.actions.push(Action::SetDashboard(false));
         } else if app.lyrics_fullscreen.is_some() {
             app.actions.push(Action::SetLyricsFullscreen(false));
         }

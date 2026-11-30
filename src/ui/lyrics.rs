@@ -137,6 +137,18 @@ pub fn side_panel(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.actions.push(Action::SetLyricsFullscreen(true));
                 }
+                if theme::icon_button(
+                    ui,
+                    Icon::Mic,
+                    18.0,
+                    palette.secondary,
+                    palette.text,
+                    &gettext(app.locale, "Karaoke"),
+                )
+                .clicked()
+                {
+                    app.actions.push(Action::SetKaraoke(true));
+                }
                 let loaded = matches!(&app.lyrics, Loadable::Loaded(Some(_)));
                 if loaded
                     && !app.lyrics_following
@@ -832,6 +844,19 @@ fn fullscreen_header(app: &mut App, ui: &mut egui::Ui) {
             .clicked()
             {
                 app.actions.push(Action::SetLyricsFullscreen(false));
+            }
+            if theme::icon_button(
+                ui,
+                Icon::Mic,
+                18.0,
+                palette.text,
+                palette.text,
+                &gettext(app.locale, "Karaoke"),
+            )
+            .clicked()
+            {
+                app.actions.push(Action::SetLyricsFullscreen(false));
+                app.actions.push(Action::SetKaraoke(true));
             }
             let loaded = matches!(&app.lyrics, Loadable::Loaded(Some(_)));
             if loaded

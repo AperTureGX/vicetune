@@ -1390,6 +1390,8 @@ pub enum Action {
     SetLanguage(crate::settings::LanguageChoice),
     OpenThemesFolder,
     SetCustomTheme(String),
+    /// Chooses a ViceTune neon colour scheme, or Off.
+    SetViceTheme(crate::settings::ViceTheme),
     /// Follow system shows this palette file (or ViceTune's own with
     /// `None`) while the system is in this appearance.
     SetPairTheme(fastframe_theme::Base, Option<String>),
@@ -1429,6 +1431,10 @@ pub enum Action {
     ToggleWinampWindow,
     /// Enter or leave ViceTune's car radio mode.
     ToggleCarRadio,
+    /// Full-screen karaoke lyrics over the neon scene.
+    SetKaraoke(bool),
+    /// The full-screen car PC and tablet layout.
+    SetDashboard(bool),
     /// The pointer or a key on a view of a Windows Media Player skin.
     WmpInput {
         view: u32,

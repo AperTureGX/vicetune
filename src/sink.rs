@@ -633,6 +633,62 @@ fn converter_to(sample_rate: u32) -> Option<Resampler> {
 /// A mixer and the rate it runs at.
 type MadeMixer = (rodio::mixer::Mixer, u32);
 
+/// The open output's mixer, its rate and channels: ViceTune's own sounds
+/// (the car radio's static) are mixed in here, beside the music and at the
+/// app's volume.
+static EFFECTS: Mutex<Option<(rodio::mixer::Mixer, u32, u16)>> = Mutex::new(None);
+
+/// Plays a burst of FM static, as a radio makes between stations: soft hiss,
+/// crackle, and a faint heterodyne whistle falling as the dial turns.
+/// Returns false when no output is open (playback on another device).
+pub fn play_static(duration_ms: u32) -> bool {
+    let Some((mixer, rate, channels)) = EFFECTS.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+        return false;
+    };
+    mixer.add(rodio::buffer::SamplesBuffer::new(
+        channels as rodio::ChannelCount,
+        rate as rodio::SampleRate,
+        static_samples(rate, channels, duration_ms),
+    ));
+    true
+}
+
+/// The static itself, interleaved for `channels`.
+fn static_samples(rate: u32, channels: u16, duration_ms: u32) -> Vec<f32> {
+    let frames = (rate as u64 * duration_ms as u64 / 1000) as usize;
+    let channels = usize::from(channels.max(1));
+    let mut samples = Vec::with_capacity(frames * channels);
+    let mut seed = (std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |time| time.subsec_nanos()))
+        | 1;
+    let mut random = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed as f32 / u32::MAX as f32
+    };
+    let (mut soft, mut phase) = (0.0f32, 0.0f32);
+    let fade_in = (rate as f32 * 0.025).max(1.0);
+    for frame in 0..frames {
+        let t = frame as f32 / frames.max(1) as f32;
+        // Hiss: white noise rounded off by a one-pole low-pass.
+        soft += 0.38 * ((random() * 2.0 - 1.0) - soft);
+        // Crackle: rare sharp pops.
+        let crackle = if random() < 0.0012 { (random() * 2.0 - 1.0) * 0.9 } else { 0.0 };
+        // The whistle of two carriers beating, falling as the dial settles.
+        let pitch = 1900.0 - 1400.0 * t;
+        phase = (phase + pitch / rate as f32).fract();
+        let whistle = (phase * std::f32::consts::TAU).sin() * 0.035 * (1.0 - t);
+        let envelope = (frame as f32 / fade_in).min(1.0) * if t > 0.6 { (1.0 - t) / 0.4 } else { 1.0 };
+        let value = (soft * 0.32 + crackle * 0.35 + whistle) * envelope;
+        for _ in 0..channels {
+            samples.push(value);
+        }
+    }
+    samples
+}
+
 type MixerSlot = Arc<Mutex<Option<MadeMixer>>>;
 
 /// A linear gain ramp, shared by every channel of an output frame.
@@ -688,6 +744,8 @@ impl Render for MixerRender {
         );
         self.source = Some(source);
         self.format = (sample_rate, channels);
+        *EFFECTS.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((mixer.clone(), sample_rate, channels));
         *self.made.lock().unwrap_or_else(PoisonError::into_inner) = Some((mixer, sample_rate));
     }
 
@@ -1845,5 +1903,17 @@ mod tests {
         queued.wait_for_room(100);
         assert!(started.elapsed() < Duration::from_secs(2));
         assert_eq!(queued.wake_at.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[cfg(test)]
+mod static_tests {
+    #[test]
+    fn static_is_quiet_bounded_and_fades_out() {
+        let samples = super::static_samples(48_000, 2, 1000);
+        assert_eq!(samples.len(), 48_000 * 2);
+        assert!(samples.iter().all(|sample| sample.abs() <= 0.8));
+        assert!(samples.iter().any(|sample| sample.abs() > 0.05), "audible");
+        assert!(samples[samples.len() - 2].abs() < 0.01, "fades to nothing");
     }
 }

@@ -351,7 +351,7 @@ fn presets_menu(app: &mut App, ui: &mut egui::Ui) {
 fn preset_items(app: &mut App, ui: &mut egui::Ui) {
     let current = app.settings.eq_bands_db;
     for (index, preset) in eq::PRESETS.iter().enumerate() {
-        if index == eq::WINAMP_PRESET_COUNT {
+        if index == eq::WINAMP_PRESET_COUNT || index == eq::VICETUNE_SOUND_MODES.start {
             ui.separator();
         }
         let chosen = preset.bands_db == current;

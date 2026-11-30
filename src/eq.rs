@@ -229,7 +229,6 @@ pub struct Preset {
     pub bands_db: [f32; 10],
 }
 
-/// Winamp's presets, in its order.
 /// How many of `PRESETS` are Winamp's own, in its order; what follows
 /// are scenario presets of this app's, shown behind a separator.
 pub const WINAMP_PRESET_COUNT: usize = 18;
@@ -338,6 +337,24 @@ pub const PRESETS: &[Preset] = &[
     Preset {
         name: "Night Listening",
         bands_db: [-4.8, -3.2, -1.6, 0.8, 2.4, 3.2, 2.4, 0.8, -1.6, -3.2],
+    },
+    // ViceTune's sound modes. Bands: 60, 170, 310, 600 Hz, 1, 3, 6, 12,
+    // 14, 16 kHz.
+    Preset {
+        // Door speakers in a cabin: punch in the bass, the boxy low mids
+        // pulled back, crisper highs to cut through road noise.
+        name: "Car Speakers",
+        bands_db: [5.0, 3.5, -1.0, -2.0, 0.0, 2.0, 3.0, 4.0, 4.0, 3.0],
+    },
+    Preset {
+        // A deep, round low end that leaves voices alone.
+        name: "Bass Boost",
+        bands_db: [9.0, 7.0, 3.5, 0.0, -1.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+    },
+    Preset {
+        // The club "smile": kick and sub up, mids tucked, air on top.
+        name: "Club Night",
+        bands_db: [7.0, 5.5, 2.0, -1.5, -2.5, 0.0, 2.5, 4.5, 5.0, 4.5],
     },
 ];
 
@@ -717,6 +734,23 @@ mod tests {
                 "{} leaves the range",
                 preset.name
             );
+        }
+    }
+}
+
+/// Where ViceTune's own sound modes start in `PRESETS`.
+pub const VICETUNE_SOUND_MODES: std::ops::Range<usize> = PRESETS.len() - 3..PRESETS.len();
+
+#[cfg(test)]
+mod vicetune_sound_mode_tests {
+    use super::*;
+
+    #[test]
+    fn the_sound_modes_close_the_list_and_stay_in_range() {
+        let names: Vec<&str> = PRESETS[VICETUNE_SOUND_MODES].iter().map(|preset| preset.name).collect();
+        assert_eq!(names, ["Car Speakers", "Bass Boost", "Club Night"]);
+        for preset in &PRESETS[VICETUNE_SOUND_MODES] {
+            assert!(preset.bands_db.iter().all(|db| db.abs() <= RANGE_DB), "{}", preset.name);
         }
     }
 }

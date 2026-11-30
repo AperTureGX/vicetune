@@ -532,6 +532,15 @@ pub struct App {
     /// applies, on a context that never draws, turn it off.
     pub(crate) reveal_theme_changes: bool,
     pub custom_themes: theme::Catalog,
+    /// The ViceTune scheme last applied, so Auto notices the hour change.
+    pub vice_theme_shown: crate::settings::ViceTheme,
+    /// Karaoke and the dashboard fill the window; each remembers whether the
+    /// window was full screen before.
+    pub karaoke: bool,
+    pub dashboard: bool,
+    pub takeover_was_fullscreen: Option<bool>,
+    /// The Discord status, started when first wanted.
+    discord: Option<crate::discord::Discord>,
 
     pub auth: AuthStatus,
     pub user: Option<User>,
@@ -1288,6 +1297,11 @@ impl App {
         let palette = settings.fixed_palette().unwrap_or_else(Palette::dark);
         let mut app = Self {
             custom_themes: theme::Catalog::default(),
+            vice_theme_shown: crate::settings::ViceTheme::Off,
+            karaoke: false,
+            dashboard: false,
+            takeover_was_fullscreen: None,
+            discord: None,
             storage_usage: crate::storage::Usage::default(),
             clearing_audio_cache: false,
             dirs,
@@ -4700,6 +4714,13 @@ impl App {
 
     fn tick(&mut self, ctx: &egui::Context) {
         self.poll_custom_themes(ctx);
+        self.update_discord();
+        // Time of day moves Auto from Ocean to Sunset to Vice Night.
+        if self.settings.vice_theme == crate::settings::ViceTheme::Auto
+            && self.vice_theme_shown != self.vice_theme_now()
+        {
+            self.actions.push(Action::SetViceTheme(crate::settings::ViceTheme::Auto));
+        }
         self.retry_soloist_when_due(ctx);
         if self.queued_play.is_some() && self.soloist_waiting() && !self.soloist_recovering() {
             self.soloist_give_up();
@@ -5799,13 +5820,73 @@ impl App {
 
     /// The palette file's colours to show while the system is `dark` or
     /// light, `None` for ViceTune's own Light or Dark.
+    /// Keeps the Discord status on the song playing, cleared while paused
+    /// or when turned off.
+    fn update_discord(&mut self) {
+        if cfg!(test) || cfg!(feature = "demo") {
+            return;
+        }
+        if !self.settings.discord_status && self.discord.is_none() {
+            return;
+        }
+        let presence = self
+            .now_playing()
+            .filter(|now| self.settings.discord_status && now.playing && !now.title.is_empty())
+            .map(|now| {
+                let start = crate::discord::unix_ms().saturating_sub(now.position_ms as u64);
+                crate::discord::Presence {
+                    title: now.title.clone(),
+                    artist: now.subtitle.clone(),
+                    album: now.album_name.clone(),
+                    art_url: now.art_url.clone().or(now.art_small.clone()),
+                    span_ms: (now.duration_ms > 0)
+                        .then(|| (start, start + now.duration_ms as u64)),
+                }
+            });
+        self.discord
+            .get_or_insert_with(crate::discord::Discord::start)
+            .show(presence);
+    }
+
+    /// Karaoke and the dashboard fill the screen; leaving both puts the
+    /// window back as it was.
+    fn takeover_fullscreen(&mut self, ctx: &egui::Context) {
+        let on = self.karaoke || self.dashboard;
+        match (on, self.takeover_was_fullscreen) {
+            (true, None) => {
+                self.takeover_was_fullscreen =
+                    Some(ctx.input(|input| input.viewport().fullscreen.unwrap_or(false)));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+            }
+            (false, Some(was)) => {
+                self.takeover_was_fullscreen = None;
+                if !was {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                }
+            }
+            _ => {}
+        }
+        ctx.request_repaint();
+    }
+
+    /// The ViceTune scheme showing now, Auto resolved by the hour.
+    pub fn vice_theme_now(&self) -> crate::settings::ViceTheme {
+        self.settings.vice_theme.at_hour(crate::util::local_hour())
+    }
+
     fn custom_palette(&self, dark: bool) -> Option<Palette> {
+        if let Some(palette) = Palette::vice(self.vice_theme_now()) {
+            return Some(palette);
+        }
         self.settings.cached_palette(dark)
     }
 
     fn theme_preference(&self) -> egui::ThemePreference {
         // One palette fixes light or dark; Follow system's light and dark
         // palettes keep following the system.
+        if self.vice_theme_now() != crate::settings::ViceTheme::Off {
+            return egui::ThemePreference::Dark;
+        }
         if let Some(palette) = self.settings.fixed_palette() {
             return if palette.dark {
                 egui::ThemePreference::Dark
@@ -13958,6 +14039,31 @@ impl App {
                     .sidebar_order
                     .retain(|key| !self.settings.pinned_contexts.contains(key));
                 self.mark_settings_dirty();
+            }
+            Action::SetKaraoke(on) => {
+                self.karaoke = on;
+                if on {
+                    self.dashboard = false;
+                    self.request_lyrics();
+                }
+                self.takeover_fullscreen(ctx);
+            }
+            Action::SetDashboard(on) => {
+                self.dashboard = on;
+                if on {
+                    self.karaoke = false;
+                }
+                self.takeover_fullscreen(ctx);
+            }
+            Action::SetViceTheme(choice) => {
+                self.settings.vice_theme = choice;
+                if let Some(scene) = self.vice_theme_now().scene() {
+                    self.settings.player_bar_vis = scene;
+                }
+                self.vice_theme_shown = self.vice_theme_now();
+                self.mark_settings_dirty();
+                ctx.set_theme(self.theme_preference());
+                self.apply_theme(ctx);
             }
             Action::SetTheme(choice) => {
                 self.settings.theme = choice;

@@ -613,21 +613,55 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.actions.push(Action::ToggleWinampWindow);
                 }
-                if theme::icon_button(
+                // The car button offers the car radio, the dashboard for a
+                // car PC or tablet, and karaoke.
+                let car = theme::icon_button(
                     ui,
                     Icon::Car,
                     ICON_BUTTON_ICON,
                     palette.secondary,
                     palette.text,
-                    super::keys::platform_shortcut(
-                        &gettext(locale, "Car radio (Ctrl+Shift+R)"),
-                        &gettext(locale, "Car radio (Cmd+Shift+R)"),
-                    ),
-                )
-                .clicked()
-                {
-                    app.actions.push(Action::ToggleCarRadio);
-                }
+                    &gettext(locale, "Car radio, dashboard and karaoke"),
+                );
+                egui::Popup::menu(&car)
+                    .width(250.0)
+                    .frame(super::widgets::menu_frame(&palette))
+                    .show(|ui| {
+                        let items = [
+                            (
+                                Icon::Radio,
+                                super::keys::platform_shortcut(
+                                    &gettext(locale, "Car radio (Ctrl+Shift+R)"),
+                                    &gettext(locale, "Car radio (Cmd+Shift+R)"),
+                                )
+                                .to_owned(),
+                                Action::ToggleCarRadio,
+                            ),
+                            (
+                                Icon::Tablet,
+                                super::keys::platform_shortcut(
+                                    &gettext(locale, "Dashboard (Ctrl+Shift+D)"),
+                                    &gettext(locale, "Dashboard (Cmd+Shift+D)"),
+                                )
+                                .to_owned(),
+                                Action::SetDashboard(true),
+                            ),
+                            (
+                                Icon::Mic,
+                                super::keys::platform_shortcut(
+                                    &gettext(locale, "Karaoke (Ctrl+Shift+L)"),
+                                    &gettext(locale, "Karaoke (Cmd+Shift+L)"),
+                                )
+                                .to_owned(),
+                                Action::SetKaraoke(true),
+                            ),
+                        ];
+                        for (icon, label, action) in items {
+                            if super::widgets::menu_item(ui, &palette, Some(icon), &label) {
+                                app.actions.push(action);
+                            }
+                        }
+                    });
                 // A quiet spinner once the app has been at something in the
                 // background for a while, long enough that fast requests
                 // never flash it.

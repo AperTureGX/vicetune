@@ -79,6 +79,56 @@ pub struct HomeSettings {
     pub recommendations: HomeShelfSettings,
 }
 
+/// ViceTune's own colour schemes, matched to the neon visualizer scenes.
+/// Auto picks one by the time of day.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ViceTheme {
+    #[default]
+    Off,
+    Night,
+    Sunset,
+    Ocean,
+    Auto,
+}
+
+impl ViceTheme {
+    pub const ALL: [Self; 5] = [Self::Off, Self::Night, Self::Sunset, Self::Ocean, Self::Auto];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Night => "Vice Night",
+            Self::Sunset => "Sunset",
+            Self::Ocean => "Ocean",
+            Self::Auto => "Time of day",
+        }
+    }
+
+    /// The scheme shown at this hour: Ocean in the day, Sunset in the
+    /// early evening, Vice Night after dark. Off stays off.
+    pub fn at_hour(self, hour: u8) -> Self {
+        match self {
+            Self::Auto => match hour {
+                7..=16 => Self::Ocean,
+                17..=20 => Self::Sunset,
+                _ => Self::Night,
+            },
+            other => other,
+        }
+    }
+
+    /// The visualizer scene that goes with the scheme.
+    pub fn scene(self) -> Option<PlayerBarVis> {
+        match self {
+            Self::Night => Some(PlayerBarVis::NeonSkyline),
+            Self::Sunset => Some(PlayerBarVis::ViceSunset),
+            Self::Ocean => Some(PlayerBarVis::OceanDrive),
+            Self::Off | Self::Auto => None,
+        }
+    }
+}
+
 /// What moves behind the player bar's controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -351,6 +401,10 @@ pub struct Settings {
     pub player_bar_vis: PlayerBarVis,
     /// Allow clicks on the player bar background to cycle visualizer modes.
     pub player_bar_vis_click: bool,
+    /// ViceTune's own colour scheme, over the theme chosen above.
+    pub vice_theme: ViceTheme,
+    /// Show "Listening to … on ViceTune" on the Discord profile.
+    pub discord_status: bool,
     /// How many frames a second the player bar's visualizer and the mini
     /// player's analyser draw; 0 is uncapped. MilkDrop has its own.
     pub visualizer_fps: u32,
@@ -559,6 +613,8 @@ impl Default for Settings {
             accent_from_art: true,
             player_bar_vis: PlayerBarVis::ViceSunset,
             player_bar_vis_click: true,
+            vice_theme: ViceTheme::Off,
+            discord_status: true,
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
             volume: (u16::MAX as u32 * 70 / 100) as u16,
             sidebar_visible: true,
@@ -2152,5 +2208,19 @@ mod session_tests {
         );
         assert!(crate::util::temporary_files(path.parent().unwrap()).is_empty());
         let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[cfg(test)]
+mod vice_theme_tests {
+    use super::ViceTheme;
+
+    #[test]
+    fn auto_follows_the_day() {
+        assert_eq!(ViceTheme::Auto.at_hour(10), ViceTheme::Ocean);
+        assert_eq!(ViceTheme::Auto.at_hour(18), ViceTheme::Sunset);
+        assert_eq!(ViceTheme::Auto.at_hour(23), ViceTheme::Night);
+        assert_eq!(ViceTheme::Auto.at_hour(3), ViceTheme::Night);
+        assert_eq!(ViceTheme::Sunset.at_hour(3), ViceTheme::Sunset);
     }
 }

@@ -85,6 +85,50 @@ impl Palette {
         }
     }
 
+    /// ViceTune's neon schemes, in the colours of the visualizer scenes.
+    pub fn vice(theme: crate::settings::ViceTheme) -> Option<Self> {
+        use crate::settings::ViceTheme;
+        let rgb = |hex: u32| Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8);
+        // window, panel, surface, hover, active, outline, text, secondary,
+        // dim, accent, accent hover, tint
+        let [window, panel, surface, hover, active, outline, text, secondary, dim, accent, accent_hover, tint] =
+            match theme {
+                ViceTheme::Night => [
+                    0x0b0714, 0x120a20, 0x1d1030, 0x26153d, 0x321b4f, 0x2f1b47, 0xf6e9ff, 0xc3a6dc,
+                    0x8a6fa6, 0xff2bd6, 0xff5ce0, 0x6a1bb0,
+                ],
+                ViceTheme::Sunset => [
+                    0x170a14, 0x21101b, 0x2e1524, 0x3a1b2d, 0x4a2238, 0x48203a, 0xfff0e6, 0xf2b8a6,
+                    0xb98586, 0xff7a3d, 0xff9459, 0xd9366f,
+                ],
+                ViceTheme::Ocean => [
+                    0x06121b, 0x0a1a26, 0x0f2634, 0x143142, 0x1a3d52, 0x1a3a4c, 0xe6fbff, 0x9fd0dc,
+                    0x6a99a8, 0x19e3d6, 0x5cf0e6, 0x0f7fa8,
+                ],
+                ViceTheme::Off | ViceTheme::Auto => return None,
+            };
+        Some(Self {
+            dark: true,
+            window: rgb(window),
+            panel: rgb(panel),
+            surface: rgb(surface),
+            surface_hover: rgb(hover),
+            surface_active: rgb(active),
+            outline: rgb(outline),
+            text: rgb(text),
+            secondary: rgb(secondary),
+            dim: rgb(dim),
+            accent: rgb(accent),
+            accent_hover: rgb(accent_hover),
+            on_accent: rgb(window),
+            danger: rgb(0xff4d6d),
+            warning: rgb(0xffc34d),
+            overlay: rgb(window).lerp_to_gamma(rgb(text), 0.08),
+            shadow: Color32::from_black_alpha(160),
+            tint: Color32::from_rgba_unmultiplied((tint >> 16) as u8, (tint >> 8) as u8, tint as u8, 70),
+        })
+    }
+
     /// A colour derived from album art, softened so it can sit behind text.
     pub fn tint_from_art(&self, rgb: [u8; 3]) -> Color32 {
         let [r, g, b] = rgb.map(|c| c as f32 / 255.0);

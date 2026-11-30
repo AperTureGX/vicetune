@@ -573,3 +573,64 @@ mod tests {
         assert_eq!(average(&[], 0.0, 1.0), 0.0);
     }
 }
+
+/// The neon scene for a full-window view (karaoke, dashboard): the one
+/// matching the ViceTune colours, else the player bar's own scene, else the
+/// sunset. Returns whether it is still moving.
+pub fn backdrop(app: &mut crate::app::App, ui: &egui::Ui, rect: Rect) -> bool {
+    use crate::settings::PlayerBarVis;
+    use crate::vis;
+    let now = app.now_playing();
+    let sounding = app.visualizer_sounding(now.as_ref());
+    let scene = app.vice_theme_now().scene().unwrap_or(match app.settings.player_bar_vis {
+        mode @ (PlayerBarVis::ViceSunset
+        | PlayerBarVis::NeonSkyline
+        | PlayerBarVis::OceanDrive
+        | PlayerBarVis::NeonSigns) => mode,
+        _ => PlayerBarVis::ViceSunset,
+    });
+    let samples = if sounding {
+        app.winamp.tap.window(vis::WIDE_SAMPLES, app.visualizer_lag())
+    } else {
+        Vec::new()
+    };
+    let levels = app.player_bar_analyser.step(&samples, std::time::Instant::now());
+    let peaks = app.player_bar_analyser.peaks();
+    let trace = if sounding && scene == PlayerBarVis::OceanDrive {
+        let count = 240;
+        let wave = app
+            .winamp
+            .tap
+            .window(count * vis::SCOPE_STEP, app.visualizer_lag());
+        vis::scope_line(&wave, count)
+    } else {
+        Vec::new()
+    };
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, 0.0, INK);
+    let audio = Audio::new(ui.ctx(), &levels, &peaks, &trace, sounding);
+    let strength = 1.35;
+    match scene {
+        PlayerBarVis::NeonSkyline => skyline(&painter, rect, &audio, strength),
+        PlayerBarVis::OceanDrive => ocean(&painter, rect, &audio, strength),
+        PlayerBarVis::NeonSigns => signs(&painter, rect, &audio, strength),
+        _ => sunset(&painter, rect, &audio, strength),
+    }
+    sounding || !app.player_bar_analyser.settled()
+}
+
+/// The scene's neon colour for text over it.
+pub fn scene_neon(app: &crate::app::App) -> (Color32, Color32) {
+    use crate::settings::ViceTheme;
+    match app.vice_theme_now() {
+        ViceTheme::Ocean => (CYAN, Color32::from_rgb(120, 255, 240)),
+        ViceTheme::Sunset => (ORANGE, GOLD),
+        _ => (HOT_PINK, Color32::from_rgb(255, 150, 240)),
+    }
+}
+
+/// Minutes and seconds.
+pub fn clock(ms: u32) -> String {
+    let seconds = ms / 1000;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}

@@ -1838,6 +1838,19 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             }
             // Full screen lyrics with MilkDrop behind them, on whatever is
             // in the demo's presets folder.
+            // ViceTune's full-window modes, playing here.
+            "karaoke" | "dashboard" => {
+                app.lyrics = Loadable::Loaded(Some(sample_lyrics()));
+                app.lyrics_uri = app.now_playing().map(|now| now.uri);
+                app.winamp.demo_sounding = true;
+                play_here(app);
+                app.local.playback = crate::player::Playback::Playing;
+                app.actions.push(if surface == "karaoke" {
+                    crate::model::Action::SetKaraoke(true)
+                } else {
+                    crate::model::Action::SetDashboard(true)
+                });
+            }
             "lyrics-immersive" => {
                 app.demo_lyrics_milkdrop(true);
                 app.lyrics = Loadable::Loaded(Some(sample_lyrics()));
