@@ -1,14 +1,16 @@
-//! ViceTune's car radio mode: the window becomes a single-DIN car stereo
-//! whose buttons drive playback.
+//! ViceTune's car radio mode: a window of its own that looks and behaves
+//! like a single-DIN car stereo, whose buttons drive playback.
 //!
-//! The view fills the main window (no sidebar, no title bar) and keeps the
-//! head unit's 1000 × 307 proportions. Like every view it only reads the app
+//! Like the Winamp mini player, the radio is a separate borderless,
+//! see-through window: `Action::ToggleCarRadio` closes the current window
+//! and the loop in `main` opens the other kind. The view only reads the app
 //! and pushes `Action`s; the few car settings it owns (light colour, dimmer
 //! and presets) are written to `app.settings` and saved through
 //! `Action::SettingsChanged`.
 //!
 //! Controls, as on the stereo it is modelled on (press / hold):
-//! - Knob: turn (scroll or drag) for volume, press for play/pause.
+//! - Knob: an endless encoder. Turn it (scroll or drag) for volume; press it
+//!   for play/pause.
 //! - SRC: next Spotify Connect device / power off.
 //! - DISP: title, artist, album, time, clock, lyrics, spectrum / light colour.
 //! - BAND: preset mode (or back out of LIST) / dimmer.
@@ -22,9 +24,10 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use egui::ecolor::Hsva;
+use egui::epaint::{Mesh, RectShape};
 use egui::{
-    Align2, Color32, Id, Key, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui,
-    Vec2, ViewportCommand, pos2, vec2,
+    Align2, Color32, ColorImage, Id, Key, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind,
+    TextureHandle, TextureId, TextureOptions, Ui, Vec2, ViewportCommand, pos2, vec2,
 };
 
 use crate::app::{App, NowPlaying};
@@ -36,23 +39,27 @@ use crate::theme::{self, Icon};
 /// The head unit's design size; everything below is placed in these units.
 const W: f32 = 1000.0;
 const H: f32 = 307.0;
+/// The radio window's size on screen.
+pub const WINDOW_SIZE: Vec2 = vec2(960.0, 960.0 * H / W);
 const HOLD: Duration = Duration::from_millis(650);
-const REPEAT: Duration = Duration::from_millis(450);
+const REPEAT: Duration = Duration::from_millis(400);
 const COLS: usize = 60;
 const ROWS: usize = 7;
 const PRESETS: usize = 6;
+/// One click of the volume knob, in radians.
+const DETENT: f32 = 0.26;
 
 const COLORS: [(&str, [u8; 3]); 7] = [
-    ("RED", [255, 42, 42]),
+    ("RED", [255, 38, 38]),
     ("VICE PINK", [255, 46, 136]),
     ("BLUE", [47, 123, 255]),
     ("GREEN", [43, 255, 106]),
-    ("AMBER", [255, 171, 31]),
-    ("WHITE", [232, 240, 255]),
-    ("RAINBOW", [255, 42, 42]),
+    ("AMBER", [255, 160, 24]),
+    ("WHITE", [226, 236, 255]),
+    ("RAINBOW", [255, 38, 38]),
 ];
 const RAINBOW: usize = 6;
-const DIMS: [f32; 3] = [1.0, 0.62, 0.32];
+const DIMS: [f32; 3] = [1.0, 0.6, 0.3];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mode {
@@ -115,8 +122,18 @@ struct Press {
 
 /// What the car radio remembers between frames.
 pub struct CarState {
+    /// The radio window is the open window.
     pub open: bool,
+    /// Where the radio window was, for the next time it opens.
+    pub geometry: fastframe_shell::window::Geometry,
     power: bool,
+    /// When the power-off goodbye ends and the lights go out.
+    off_at: Option<Instant>,
+    /// When the start-up greeting began.
+    boot: Option<Instant>,
+    /// Music was playing when the unit was switched off, so switching it
+    /// on resumes it, as a car stereo does.
+    resume: bool,
     mode: usize,
     pmode: bool,
     /// LIST: playlist names and URIs, and the one shown.
@@ -124,14 +141,17 @@ pub struct CarState {
     msg: Option<(String, Instant)>,
     marquee: (String, Instant),
     press: Option<Press>,
+    /// The last button that did something, for its legend's brief flash.
+    flash: Option<(Btn, Instant)>,
+    /// Where the knob is drawn, and where it is easing to after a scroll.
     knob_angle: f32,
+    knob_target: f32,
     drag_angle: Option<f32>,
     drag_acc: f32,
     scroll_acc: f32,
     /// The volume step last asked for, so quick turns build on each other
     /// before Spotify reports the new level.
     pending_volume: Option<(u8, Instant)>,
-    saved_size: Option<Vec2>,
     bars: [f32; 19],
 }
 
@@ -140,62 +160,43 @@ impl Default for CarState {
         let now = Instant::now();
         Self {
             open: false,
+            geometry: Default::default(),
             power: true,
+            off_at: None,
+            boot: None,
+            resume: false,
             mode: 0,
             pmode: false,
             list: None,
             msg: None,
             marquee: (String::new(), now),
             press: None,
+            flash: None,
             knob_angle: 0.0,
+            knob_target: 0.0,
             drag_angle: None,
             drag_acc: 0.0,
             scroll_acc: 0.0,
             pending_volume: None,
-            saved_size: None,
             bars: [0.0; 19],
         }
     }
 }
 
 impl CarState {
-    /// Turns the window into the radio: radio-sized, without a frame.
-    pub fn enter(&mut self, ctx: &egui::Context, native_frame: bool) {
-        self.saved_size = ctx.input(|input| input.viewport().inner_rect.map(|rect| rect.size()));
+    /// Called as the radio window is asked for: a fresh start-up.
+    pub fn switch_on(&mut self) {
         self.open = true;
-        self.power = true;
-        self.list = None;
-        self.say("VICETUNE", 1300);
-        let width = ctx
-            .input(|input| input.viewport().monitor_size)
-            .map_or(W, |monitor| (monitor.x - 40.0).min(W))
-            .max(420.0);
-        ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(vec2(400.0, 400.0 * H / W)));
-        if native_frame {
-            ctx.send_viewport_cmd(ViewportCommand::Decorations(false));
-        }
-        ctx.send_viewport_cmd(ViewportCommand::InnerSize(vec2(
-            width,
-            (width * H / W).round(),
-        )));
+        self.power_on();
     }
 
-    /// Gives the window back its frame, minimum and size.
-    pub fn leave(&mut self, ctx: &egui::Context, native_frame: bool) {
-        self.open = false;
+    fn power_on(&mut self) {
+        self.power = true;
+        self.off_at = None;
         self.list = None;
         self.press = None;
-        if native_frame {
-            ctx.send_viewport_cmd(ViewportCommand::Decorations(true));
-        }
-        // The main view sends its own minimum again once it differs.
-        ctx.data_mut(|data| data.remove::<f32>(Id::new("main-min-width")));
-        ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(Vec2::from(
-            crate::window::MAIN_MIN_SIZE,
-        )));
-        if let Some(size) = self.saved_size.take() {
-            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
-        }
+        self.msg = None;
+        self.boot = Some(Instant::now());
     }
 
     fn say(&mut self, text: impl Into<String>, ms: u64) {
@@ -203,6 +204,7 @@ impl CarState {
         // Long messages scroll, so they stay up long enough to be read.
         let extra = normalize(&text).chars().count().saturating_sub(10) as u64 * 600;
         self.msg = Some((text, Instant::now() + Duration::from_millis(ms + extra)));
+        self.boot = None;
     }
 
     /// Tracks a press on `btn`, turning it into a tap, a hold or a repeat.
@@ -252,6 +254,14 @@ impl CarState {
     fn pressed(&self, btn: Btn) -> bool {
         self.press.is_some_and(|press| press.btn == btn)
     }
+
+    /// 0 to 1: how brightly `btn`'s legend flashes after doing something.
+    fn flashing(&self, btn: Btn) -> f32 {
+        match self.flash {
+            Some((which, at)) if which == btn => (1.0 - at.elapsed().as_secs_f32() / 0.25).max(0.0),
+            _ => 0.0,
+        }
+    }
 }
 
 /// Maps the 1000 × 307 design onto the window.
@@ -287,7 +297,7 @@ impl Look {
         self.at_alpha(x, 1.0)
     }
     fn at_alpha(self, x: f32, alpha: f32) -> Color32 {
-        let level = if self.on { self.dim } else { 0.07 };
+        let level = if self.on { self.dim } else { 0.06 };
         let [r, g, b] = if self.rainbow {
             let hue = (self.phase + x / W * 0.5).rem_euclid(1.0);
             let color: Color32 = Hsva::new(hue, 0.85, 1.0, 1.0).into();
@@ -296,13 +306,64 @@ impl Look {
             self.rgb
         };
         let scale = |c: u8| (c as f32 * level).round() as u8;
-        Color32::from_rgba_unmultiplied(scale(r), scale(g), scale(b), (alpha * 255.0) as u8)
+        Color32::from_rgba_unmultiplied(scale(r), scale(g), scale(b), (alpha.clamp(0.0, 1.0) * 255.0) as u8)
     }
+    /// How strong glows are: none when the unit is off.
+    fn glow(self) -> f32 {
+        if self.on { self.dim } else { 0.0 }
+    }
+}
+
+/// The two soft textures every surface is shaded with: a vertical fade
+/// and a round glow.
+#[derive(Clone, Copy)]
+struct Tex {
+    fade: TextureId,
+    glow: TextureId,
+}
+
+fn textures(ctx: &egui::Context) -> Tex {
+    let id = Id::new("vicetune-car-textures");
+    if let Some((fade, glow)) = ctx.data(|data| data.get_temp::<(TextureHandle, TextureHandle)>(id)) {
+        return Tex {
+            fade: fade.id(),
+            glow: glow.id(),
+        };
+    }
+    let mut fade = Vec::with_capacity(64 * 4);
+    for y in 0..64 {
+        let alpha = (1.0 - y as f32 / 63.0).powf(1.3);
+        fade.extend_from_slice(&[255, 255, 255, (alpha * 255.0) as u8]);
+    }
+    let mut glow = Vec::with_capacity(64 * 64 * 4);
+    for y in 0..64 {
+        for x in 0..64 {
+            let dx = (x as f32 + 0.5) / 32.0 - 1.0;
+            let dy = (y as f32 + 0.5) / 32.0 - 1.0;
+            let alpha = (-(dx * dx + dy * dy) * 4.0).exp() * (1.0 - (dx * dx + dy * dy)).max(0.0);
+            glow.extend_from_slice(&[255, 255, 255, (alpha * 255.0) as u8]);
+        }
+    }
+    let fade = ctx.load_texture(
+        "vicetune-car-fade",
+        ColorImage::from_rgba_unmultiplied([1, 64], &fade),
+        TextureOptions::LINEAR,
+    );
+    let glow = ctx.load_texture(
+        "vicetune-car-glow",
+        ColorImage::from_rgba_unmultiplied([64, 64], &glow),
+        TextureOptions::LINEAR,
+    );
+    let tex = Tex {
+        fade: fade.id(),
+        glow: glow.id(),
+    };
+    ctx.data_mut(|data| data.insert_temp(id, (fade, glow)));
+    tex
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let mut car = std::mem::take(&mut app.car);
-    car.open = true;
     draw(app, &mut car, ui);
     app.car = car;
 }
@@ -310,8 +371,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     ctx.request_repaint_after(Duration::from_millis(33));
+    let tex = textures(&ctx);
     let full = ui.max_rect();
-    ui.painter().rect_filled(full, 0.0, Color32::BLACK);
     let k = (full.width() / W).min(full.height() / H);
     let unit = Rect::from_center_size(full.center(), vec2(W * k, H * k));
     let g = Geo {
@@ -319,6 +380,10 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
         k,
     };
     let time = ctx.input(|input| input.time) as f32;
+    if car.off_at.is_some_and(|at| Instant::now() >= at) {
+        car.off_at = None;
+        car.power = false;
+    }
     let color = (app.settings.car_color as usize).min(COLORS.len() - 1);
     let look = Look {
         rgb: COLORS[color].1,
@@ -329,8 +394,8 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
     };
     let now = app.now_playing();
 
-    // The body takes drags (moving the window); buttons are registered after
-    // it, so they sit on top and take their own presses.
+    // The chassis takes drags (moving the window); buttons are registered
+    // after it, so they sit on top and take their own presses.
     let body = ui.interact(unit, Id::new("vicetune-car-body"), Sense::click_and_drag());
     if body.drag_started() {
         ctx.send_viewport_cmd(ViewportCommand::StartDrag);
@@ -342,24 +407,25 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
             events.push((btn, ev));
         }
     };
-    add(Btn::Src, car.track(ui, g.r(68.0, 49.0, 116.0, 63.0), Btn::Src, false));
-    add(Btn::Disp, car.track(ui, g.r(65.0, 134.0, 52.0, 42.0), Btn::Disp, false));
-    add(Btn::Band, car.track(ui, g.r(68.0, 194.0, 116.0, 60.0), Btn::Band, false));
-    add(Btn::Eq, car.track(ui, g.r(300.0, 110.0, 96.0, 82.0), Btn::Eq, false));
-    add(Btn::Prev, car.track(ui, g.r(236.0, 233.0, 73.0, 25.0), Btn::Prev, true));
-    add(Btn::Next, car.track(ui, g.r(309.0, 233.0, 73.0, 25.0), Btn::Next, true));
+    add(Btn::Src, car.track(ui, g.r(66.0, 48.0, 118.0, 64.0), Btn::Src, false));
+    add(Btn::Disp, car.track(ui, g.r(64.0, 132.0, 54.0, 44.0), Btn::Disp, false));
+    add(Btn::Band, car.track(ui, g.r(66.0, 194.0, 118.0, 62.0), Btn::Band, false));
+    add(Btn::Eq, car.track(ui, g.r(300.0, 110.0, 98.0, 84.0), Btn::Eq, false));
+    add(Btn::Prev, car.track(ui, g.r(236.0, 233.0, 73.0, 26.0), Btn::Prev, true));
+    add(Btn::Next, car.track(ui, g.r(309.0, 233.0, 73.0, 26.0), Btn::Next, true));
     add(Btn::Usb, car.track(ui, g.r(869.0, 98.0, 66.0, 102.0), Btn::Usb, false));
     for (index, x) in NUM_X.iter().enumerate() {
         let btn = Btn::Num(index as u8 + 1);
-        add(btn, car.track(ui, g.r(x - 26.0, 233.0, 52.0, 25.0), btn, false));
+        add(btn, car.track(ui, g.r(x - 27.0, 233.0, 54.0, 26.0), btn, false));
     }
-    let close_rect = g.r(958.0, 8.0, 32.0, 32.0);
+    let close_rect = g.r(962.0, 6.0, 30.0, 30.0);
     let show_close = ui.rect_contains_pointer(unit);
     if show_close {
         add(Btn::Close, car.track(ui, close_rect, Btn::Close, false));
     }
 
-    // The knob: scroll or drag to turn, press to play or pause.
+    // The knob: an endless encoder. Scroll or drag to turn, press to play
+    // or pause. Each detent is one volume step.
     let knob_center = g.p(213.0, 155.0);
     let knob_rect = Rect::from_center_size(knob_center, Vec2::splat(g.s(150.0)));
     let knob = ui.interact(knob_rect, Id::new("vicetune-car-knob"), Sense::click_and_drag());
@@ -382,10 +448,12 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
         while car.scroll_acc >= 30.0 {
             turns += 1;
             car.scroll_acc -= 30.0;
+            car.knob_target += DETENT;
         }
         while car.scroll_acc <= -30.0 {
             turns -= 1;
             car.scroll_acc += 30.0;
+            car.knob_target -= DETENT;
         }
     }
     if let Some(pointer) = knob.interact_pointer_pos() {
@@ -402,20 +470,24 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
                 delta += std::f32::consts::TAU;
             }
             car.drag_angle = Some(angle);
+            // The knob follows the hand; volume moves a step per detent.
+            car.knob_target += delta;
+            car.knob_angle = car.knob_target;
             car.drag_acc += delta;
-            while car.drag_acc > 0.22 {
+            while car.drag_acc > DETENT {
                 turns += 1;
-                car.drag_acc -= 0.22;
+                car.drag_acc -= DETENT;
             }
-            while car.drag_acc < -0.22 {
+            while car.drag_acc < -DETENT {
                 turns -= 1;
-                car.drag_acc += 0.22;
+                car.drag_acc += DETENT;
             }
         }
     } else {
         car.drag_angle = None;
         car.drag_acc = 0.0;
     }
+    car.knob_angle += (car.knob_target - car.knob_angle) * 0.35;
     let knob_clicked = knob.clicked();
 
     // Keys while the radio is showing.
@@ -443,18 +515,26 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
             events.push((Btn::Num(index as u8 + 1), Ev::Tap));
         }
     }
+    if arrows != 0 {
+        car.knob_target += arrows as f32 * DETENT;
+    }
     turns += arrows;
 
     // ---- act ----
     if escape {
         app.actions.push(Action::ToggleCarRadio);
     }
-    if !car.power && (knob_clicked || space || turns != 0 || !events.is_empty()) {
-        car.power = true;
-        car.say("VICETUNE", 1300);
-        events.clear();
-        turns = 0;
-    } else {
+    let anything = knob_clicked || space || turns != 0 || !events.is_empty();
+    if !car.power && car.off_at.is_none() && anything {
+        // Any control switches a sleeping unit back on.
+        if events.iter().any(|(btn, _)| *btn == Btn::Close) {
+            app.actions.push(Action::ToggleCarRadio);
+        }
+        if std::mem::take(&mut car.resume) && !now.as_ref().is_some_and(|now| now.playing) {
+            app.actions.push(Action::TogglePlay);
+        }
+        car.power_on();
+    } else if car.off_at.is_none() {
         if knob_clicked || space {
             match &car.list {
                 Some((items, index)) => {
@@ -463,39 +543,44 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
                     car.list = None;
                     car.say(name, 2000);
                 }
-                None => app.actions.push(Action::TogglePlay),
+                None => {
+                    let playing = now.as_ref().is_some_and(|now| now.playing);
+                    app.actions.push(Action::TogglePlay);
+                    car.say(if playing { "PAUSE" } else { "PLAY" }, 800);
+                }
             }
         }
         for (btn, ev) in events {
+            if ev != Ev::Repeat {
+                car.flash = Some((btn, Instant::now()));
+            }
             act(app, car, now.as_ref(), btn, ev);
         }
-    }
-    if turns != 0 {
-        car.knob_angle += turns as f32 * 0.2;
-        turn(app, car, now.as_ref(), turns);
+        if turns != 0 {
+            turn(app, car, now.as_ref(), turns);
+        }
     }
 
     // ---- paint ----
     let painter = ui.painter_at(full);
-    paint_unit(ui, &painter, g, look, car, app, now.as_ref());
-    paint_display(&painter, g, look, car, app, now.as_ref(), time);
+    paint_unit(ui, &painter, tex, g, look, car, now.as_ref());
+    paint_display(&painter, tex, g, look, car, app, now.as_ref(), time);
     if show_close {
         let hovered = ui.rect_contains_pointer(close_rect);
         painter.circle_filled(
             close_rect.center(),
-            g.s(13.0),
-            Color32::from_white_alpha(if hovered { 60 } else { 28 }),
+            g.s(12.0),
+            Color32::from_white_alpha(if hovered { 50 } else { 22 }),
         );
         painter.text(
             close_rect.center(),
             Align2::CENTER_CENTER,
             "✕",
-            theme::bold(g.s(13.0)),
-            Color32::from_white_alpha(220),
+            theme::bold(g.s(12.0)),
+            Color32::from_white_alpha(210),
         );
     }
-    let hover_button = car.press.is_some() || ui.rect_contains_pointer(knob_rect);
-    if hover_button {
+    if car.press.is_some() || ui.rect_contains_pointer(knob_rect) {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 }
@@ -544,7 +629,7 @@ fn turn(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, turns: i32)
     app.actions.push(Action::SetVolume(
         (steps as f32 * 100.0 / 35.0).round() as u8,
     ));
-    car.say(format!("VOL {steps}"), 1100);
+    car.say(format!("VOLUME {steps}"), 1100);
 }
 
 fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev: Ev) {
@@ -563,19 +648,22 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
                 })
                 .collect();
             if devices.is_empty() {
-                car.say("NO DEVICE", 1400);
+                car.say("SPOTIFY", 1400);
             } else {
                 let active = devices.iter().position(|device| device.2);
                 let next = active.map_or(0, |index| (index + 1) % devices.len());
                 let (id, name, _) = devices[next].clone();
                 app.actions.push(Action::Transfer(id));
-                car.say(format!("SRC {name}"), 2200);
+                car.say(name, 2200);
             }
         }
         (Btn::Src, Ev::Hold) => {
-            car.power = false;
             car.list = None;
-            if now.is_some_and(|now| now.playing) {
+            car.press = None;
+            car.say("GOOD BYE", 1200);
+            car.off_at = Some(Instant::now() + Duration::from_millis(1200));
+            car.resume = now.is_some_and(|now| now.playing);
+            if car.resume {
                 app.actions.push(Action::TogglePlay);
             }
         }
@@ -595,7 +683,7 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
                 car.say("BACK", 700);
             } else {
                 car.pmode = !car.pmode;
-                car.say(if car.pmode { "PRESET MODE" } else { "MEDIA MODE" }, 1200);
+                car.say(if car.pmode { "PRESET" } else { "MEDIA" }, 1000);
             }
         }
         (Btn::Band, Ev::Hold) => {
@@ -616,6 +704,7 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
                     .position(|(_, uri)| Some(uri) == current.as_ref())
                     .unwrap_or(0);
                 car.list = Some((items, index));
+                car.msg = None;
             }
         }
         (Btn::Prev, Ev::Tap) => {
@@ -634,13 +723,13 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
         }
         (Btn::Prev, Ev::Hold | Ev::Repeat) => {
             app.actions.push(Action::SeekBy(-10_000));
-            car.say("<< 10 S", 600);
+            car.say("<<", 500);
         }
         (Btn::Next, Ev::Hold | Ev::Repeat) => {
             app.actions.push(Action::SeekBy(10_000));
-            car.say(">> 10 S", 600);
+            car.say(">>", 500);
         }
-        (Btn::Usb, Ev::Tap) => car.say("NO USB DEVICE", 1400),
+        (Btn::Usb, Ev::Tap) => car.say("NO DEVICE", 1400),
         (Btn::Num(n), Ev::Hold) => store_preset(app, car, now, n),
         (Btn::Num(n), Ev::Tap) if car.pmode => recall_preset(app, car, n),
         (Btn::Num(1), Ev::Tap) => step_playlist(app, car, -1),
@@ -660,13 +749,15 @@ fn act(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, btn: Btn, ev
                 car.list = None;
                 car.say(name, 2000);
             } else {
+                let playing = now.is_some_and(|now| now.playing);
                 app.actions.push(Action::TogglePlay);
+                car.say(if playing { "PAUSE" } else { "PLAY" }, 800);
             }
         }
         (Btn::Num(5), Ev::Tap) => {
             let on = !now.is_some_and(|now| now.shuffle);
             app.actions.push(Action::ToggleShuffle);
-            car.say(if on { "SHUFFLE ON" } else { "SHUFFLE OFF" }, 1200);
+            car.say(if on { "RANDOM ON" } else { "RANDOM OFF" }, 1200);
         }
         (Btn::Num(6), Ev::Tap) => {
             let next = match now.map(|now| now.repeat) {
@@ -763,7 +854,7 @@ fn store_preset(app: &mut App, car: &mut CarState, now: Option<&NowPlaying>, n: 
     }
     presets[slot] = Some(preset);
     app.actions.push(Action::SettingsChanged);
-    car.say(format!("P{n} STORED"), 1400);
+    car.say(format!("P{n} MEMO"), 1400);
 }
 
 fn recall_preset(app: &mut App, car: &mut CarState, n: u8) {
@@ -782,147 +873,274 @@ fn recall_preset(app: &mut App, car: &mut CarState, n: u8) {
     }
 }
 
-// ---------------------------------------------------------------- painting
+// ---------------------------------------------------------------- shading
 
-fn dark(level: u8) -> Color32 {
+fn grey(level: u8) -> Color32 {
     Color32::from_gray(level)
 }
 
-fn paint_unit(
-    ui: &Ui,
-    painter: &egui::Painter,
+fn with_alpha(color: Color32, alpha: f32) -> Color32 {
+    let [r, g, b, a] = color.to_srgba_unmultiplied();
+    Color32::from_rgba_unmultiplied(r, g, b, (a as f32 * alpha.clamp(0.0, 1.0)) as u8)
+}
+
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(lerp(a.r(), b.r()), lerp(a.g(), b.g()), lerp(a.b(), b.b()))
+}
+
+/// A rounded rectangle shaded from `top` to `bottom`.
+fn shaded(painter: &Painter, tex: Tex, rect: Rect, radius: f32, top: Color32, bottom: Color32) {
+    painter.rect_filled(rect, radius, bottom);
+    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    painter.add(RectShape::filled(rect, radius, top).with_texture(tex.fade, uv));
+}
+
+/// Light fading upward from the bottom edge (uv flipped).
+fn shaded_up(painter: &Painter, tex: Tex, rect: Rect, radius: f32, color: Color32) {
+    let uv = Rect::from_min_max(pos2(0.0, 1.0), pos2(1.0, 0.0));
+    painter.add(RectShape::filled(rect, radius, color).with_texture(tex.fade, uv));
+}
+
+/// A soft round glow, `radius` to where it fades out.
+fn glow(painter: &Painter, tex: Tex, center: Pos2, size: Vec2, color: Color32) {
+    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    painter.image(tex.glow, Rect::from_center_size(center, size), uv, color);
+}
+
+/// A quadrilateral shaded top to bottom (the slanted keys).
+fn shaded_quad(painter: &Painter, points: [Pos2; 4], top: Color32, bottom: Color32) {
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(points[0], top);
+    mesh.colored_vertex(points[1], top);
+    mesh.colored_vertex(points[2], bottom);
+    mesh.colored_vertex(points[3], bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(Shape::mesh(mesh));
+}
+
+/// Backlit printing: the legend with its light bleeding around it.
+fn lit_text(
+    painter: &Painter,
+    tex: Tex,
     g: Geo,
     look: Look,
-    car: &CarState,
-    app: &App,
-    now: Option<&NowPlaying>,
+    (x, y): (f32, f32),
+    label: &str,
+    size: f32,
+    boost: f32,
 ) {
-    let unit = g.r(0.0, 0.0, W, H);
-    let radius = g.s(22.0);
-    painter.rect_filled(unit, radius, dark(13));
-    // A soft highlight along the top edge, like moulded plastic.
-    painter.rect_stroke(unit, radius, Stroke::new(g.s(1.5), dark(30)), StrokeKind::Inside);
-    // The faceplate.
-    let face = g.r(45.0, 31.0, 905.0, 256.0);
-    painter.rect_filled(face, g.s(16.0), dark(10));
-    painter.rect_stroke(face, g.s(16.0), Stroke::new(g.s(1.2), dark(42)), StrokeKind::Inside);
-    painter.rect_filled(g.r(236.0, 50.0, 680.0, 14.0), g.s(5.0), dark(34));
-
-    // SRC
-    button_body(painter, g, g.r(68.0, 49.0, 116.0, 63.0), car.pressed(Btn::Src), 8.0);
-    painter.rect_filled(g.r(82.0, 58.0, 62.0, 4.0), g.s(2.0), look.at(110.0));
-    text(painter, g, 108.0, 82.0, "SRC", 22.0, look.at(108.0));
-    text(painter, g, 108.0, 101.0, "↔OFF", 9.5, dark(160));
-    // DISP (the phone button)
-    button_body(painter, g, g.r(65.0, 134.0, 52.0, 42.0), car.pressed(Btn::Disp), 6.0);
-    let phone = look.at(91.0);
-    painter.line_segment([g.p(82.0, 151.0), g.p(100.0, 151.0)], Stroke::new(g.s(5.0), phone));
-    painter.circle_filled(g.p(82.0, 154.0), g.s(3.5), phone);
-    painter.circle_filled(g.p(100.0, 154.0), g.s(3.5), phone);
-    text(painter, g, 91.0, 167.0, "↔DISP", 8.5, dark(160));
-    // BAND / back
-    button_body(painter, g, g.r(68.0, 194.0, 116.0, 60.0), car.pressed(Btn::Band), 8.0);
-    text(painter, g, 108.0, 206.0, "BAND /", 9.0, dark(170));
-    text(painter, g, 108.0, 217.0, "↔DIMMER", 9.0, dark(170));
-    let back = look.at(110.0);
-    let stroke = Stroke::new(g.s(3.0), back);
-    painter.line_segment([g.p(96.0, 230.0), g.p(120.0, 230.0)], stroke);
-    painter.line_segment([g.p(96.0, 230.0), g.p(102.0, 225.0)], stroke);
-    painter.line_segment([g.p(96.0, 230.0), g.p(102.0, 235.0)], stroke);
-    painter.line_segment([g.p(120.0, 230.0), g.p(120.0, 238.0)], stroke);
-    painter.rect_filled(g.r(82.0, 244.0, 70.0, 4.0), g.s(2.0), look.at(115.0));
-
-    // EQ capsule, partly under the knob.
-    let eq = g.r(268.0, 110.0, 128.0, 82.0);
-    painter.rect_filled(eq.expand(g.s(4.0)), g.s(45.0), dark(6));
-    let pressed = car.pressed(Btn::Eq);
-    painter.rect_filled(eq, g.s(41.0), look.at_alpha(330.0, if pressed { 1.0 } else { 0.92 }));
-    painter.rect_filled(eq.shrink(g.s(6.0)).translate(vec2(0.0, -g.s(4.0))), g.s(35.0), Color32::from_white_alpha(18));
-    text(painter, g, 345.0, 151.0, "EQ", 20.0, Color32::from_black_alpha(200));
-    for (index, height) in [5.0, 8.0, 11.0, 14.0, 9.0].iter().enumerate() {
-        let x = 362.0 + index as f32 * 4.0;
-        painter.rect_filled(g.r(x, 158.0 - height, 2.6, *height), 0.0, Color32::from_black_alpha(190));
+    let color = look.at(x);
+    let strength = look.glow() * (0.32 + boost * 0.5);
+    if strength > 0.0 {
+        let width = g.s(size * 0.62 * label.chars().count() as f32 + size * 1.4);
+        glow(painter, tex, g.p(x, y), vec2(width, g.s(size * 2.6)), with_alpha(look.at(x), strength));
     }
-    text(painter, g, 333.0, 103.0, "↔LIST", 9.5, dark(185));
+    let color = if boost > 0.0 { mix(color, Color32::WHITE, boost * 0.45) } else { color };
+    painter.text(g.p(x, y), Align2::CENTER_CENTER, label, theme::bold(g.s(size)), color);
+}
 
-    // Knob
-    let center = g.p(213.0, 155.0);
-    painter.circle_filled(center, g.s(90.0), dark(5));
-    painter.circle_stroke(center, g.s(88.0), Stroke::new(g.s(2.0), dark(30)));
-    for (width, alpha) in [(14.0, 0.10), (9.0, 0.22), (5.5, 1.0)] {
-        painter.circle_stroke(center, g.s(72.0), Stroke::new(g.s(width), look.at_alpha(213.0, alpha)));
-    }
-    painter.circle_filled(center, g.s(60.0), dark(8));
-    for (index, shade) in [17u8, 14, 19, 13, 16].iter().enumerate() {
-        painter.circle_stroke(center, g.s(56.0 - index as f32 * 9.0), Stroke::new(g.s(4.0), dark(*shade)));
-    }
-    // Brushed highlights that turn with the knob.
-    for spoke in 0..4 {
-        let angle = car.knob_angle + spoke as f32 * std::f32::consts::FRAC_PI_2;
-        let dir = vec2(angle.cos(), angle.sin());
+/// Silver screen-printed lettering on the plastic.
+fn print(painter: &Painter, g: Geo, x: f32, y: f32, label: &str, size: f32) {
+    painter.text(g.p(x, y + 0.6), Align2::CENTER_CENTER, label, theme::bold(g.s(size)), grey(0));
+    painter.text(g.p(x, y), Align2::CENTER_CENTER, label, theme::bold(g.s(size)), grey(178));
+}
+
+/// A raised plastic key: shadow, shaded body, a lit top edge; pressed, it
+/// sinks and darkens.
+fn key(painter: &Painter, tex: Tex, g: Geo, rect: Rect, radius: f32, pressed: bool) -> Rect {
+    let r = g.s(radius);
+    painter.rect_filled(rect.translate(vec2(0.0, g.s(2.5))).expand(g.s(1.0)), r, Color32::from_black_alpha(170));
+    let rect = if pressed { rect.translate(vec2(0.0, g.s(1.6))) } else { rect };
+    painter.rect_filled(rect.expand(g.s(1.2)), r + g.s(1.0), grey(4));
+    let (top, bottom) = if pressed { (grey(30), grey(16)) } else { (grey(52), grey(20)) };
+    shaded(painter, tex, rect, r, top, bottom);
+    if !pressed {
         painter.line_segment(
-            [center + dir * g.s(14.0), center + dir * g.s(54.0)],
-            Stroke::new(g.s(3.0), Color32::from_white_alpha(10)),
+            [rect.left_top() + vec2(r, g.s(0.8)), rect.right_top() + vec2(-r, g.s(0.8))],
+            Stroke::new(g.s(1.0), Color32::from_white_alpha(46)),
         );
     }
-    let volume = now.map_or(0.0, |now| now.volume_percent as f32 / 100.0);
-    let mark = (-135.0f32 + volume * 270.0 - 90.0).to_radians();
-    painter.circle_filled(center + vec2(mark.cos(), mark.sin()) * g.s(50.0), g.s(2.8), look.at(213.0));
+    rect
+}
+
+/// A slanted key, as along the bottom row.
+fn slanted_key(painter: &Painter, g: Geo, x: f32, y: f32, w: f32, h: f32, pressed: bool) -> Pos2 {
+    let lean = h * 0.45;
+    let dy = if pressed { 1.6 } else { 0.0 };
+    let corners = |dx: f32, dy: f32| {
+        [
+            g.p(x + lean + dx, y + dy),
+            g.p(x + w + dx, y + dy),
+            g.p(x + w - lean + dx, y + h + dy),
+            g.p(x + dx, y + h + dy),
+        ]
+    };
+    painter.add(Shape::convex_polygon(corners(0.0, 2.8).to_vec(), Color32::from_black_alpha(170), Stroke::NONE));
+    painter.add(Shape::convex_polygon(corners(0.0, dy).to_vec(), grey(4), Stroke::new(g.s(2.2), grey(4))));
+    let (top, bottom) = if pressed { (grey(28), grey(15)) } else { (grey(50), grey(19)) };
+    shaded_quad(painter, corners(0.0, dy), top, bottom);
+    if !pressed {
+        let [a, b, ..] = corners(0.0, dy);
+        painter.line_segment(
+            [a + vec2(g.s(2.0), g.s(0.8)), b + vec2(-g.s(2.0), g.s(0.8))],
+            Stroke::new(g.s(1.0), Color32::from_white_alpha(42)),
+        );
+    }
+    g.p(x + w / 2.0, y + h / 2.0 + dy)
+}
+
+// ---------------------------------------------------------------- the unit
+
+fn paint_unit(ui: &Ui, painter: &Painter, tex: Tex, g: Geo, look: Look, car: &CarState, now: Option<&NowPlaying>) {
+    // Chassis: moulded black plastic with a soft top light.
+    let unit = g.r(0.0, 0.0, W, H);
+    let radius = g.s(14.0);
+    shaded(painter, tex, unit, radius, grey(40), grey(9));
+    painter.rect_stroke(unit, radius, Stroke::new(g.s(1.2), Color32::from_white_alpha(18)), StrokeKind::Inside);
+
+    // The detachable faceplate: gloss piano black in a recess.
+    let face = g.r(45.0, 31.0, 905.0, 256.0);
+    painter.rect_filled(face.expand(g.s(4.0)), g.s(20.0), grey(3));
+    shaded(painter, tex, face, g.s(16.0), grey(30), grey(7));
+    shaded_up(painter, tex, face, g.s(16.0), Color32::from_white_alpha(10));
+    painter.rect_stroke(face, g.s(16.0), Stroke::new(g.s(1.0), Color32::from_white_alpha(30)), StrokeKind::Inside);
+    // A sheen across the gloss.
+    painter.add(Shape::convex_polygon(
+        vec![g.p(250.0, 33.0), g.p(470.0, 33.0), g.p(380.0, 285.0), g.p(300.0, 285.0)],
+        Color32::from_white_alpha(5),
+        Stroke::NONE,
+    ));
+    // The brushed strip along the top.
+    shaded(painter, tex, g.r(236.0, 49.0, 682.0, 15.0), g.s(5.0), grey(64), grey(26));
+    painter.rect_stroke(g.r(236.0, 49.0, 682.0, 15.0), g.s(5.0), Stroke::new(g.s(1.0), grey(8)), StrokeKind::Outside);
+
+    // SRC
+    let src = key(painter, tex, g, g.r(66.0, 48.0, 118.0, 64.0), 9.0, car.pressed(Btn::Src));
+    let bar_y = src.min.y + g.s(10.0);
+    let bar = Rect::from_min_size(pos2(src.min.x + g.s(15.0), bar_y), vec2(g.s(66.0), g.s(4.0)));
+    glow(painter, tex, bar.center(), bar.size() * vec2(1.5, 5.0), with_alpha(look.at(110.0), look.glow() * 0.5));
+    painter.rect_filled(bar, g.s(2.0), look.at(110.0));
+    let dy = (src.min.y - g.p(0.0, 48.0).y) / g.k;
+    lit_text(painter, tex, g, look, (110.0, 82.0 + dy), "SRC", 21.0, car.flashing(Btn::Src));
+    print(painter, g, 110.0, 101.0 + dy, "↔OFF", 9.0);
+
+    // DISP (the phone key)
+    let disp = key(painter, tex, g, g.r(64.0, 132.0, 54.0, 44.0), 7.0, car.pressed(Btn::Disp));
+    let dy = (disp.min.y - g.p(0.0, 132.0).y) / g.k;
+    let phone = look.at(91.0);
+    let boost = car.flashing(Btn::Disp);
+    glow(painter, tex, g.p(91.0, 152.0 + dy), vec2(g.s(46.0), g.s(22.0)), with_alpha(phone, look.glow() * (0.35 + boost * 0.4)));
+    painter.line_segment([g.p(82.0, 150.0 + dy), g.p(100.0, 150.0 + dy)], Stroke::new(g.s(4.5), phone));
+    painter.circle_filled(g.p(82.0, 153.5 + dy), g.s(3.4), phone);
+    painter.circle_filled(g.p(100.0, 153.5 + dy), g.s(3.4), phone);
+    print(painter, g, 91.0, 167.0 + dy, "↔DISP", 8.0);
+
+    // BAND / back
+    let band = key(painter, tex, g, g.r(66.0, 194.0, 118.0, 62.0), 9.0, car.pressed(Btn::Band));
+    let dy = (band.min.y - g.p(0.0, 194.0).y) / g.k;
+    print(painter, g, 108.0, 205.0 + dy, "BAND /", 8.5);
+    print(painter, g, 108.0, 216.0 + dy, "↔DIMMER", 8.5);
+    let back = look.at(110.0);
+    let boost = car.flashing(Btn::Band);
+    glow(painter, tex, g.p(108.0, 231.0 + dy), vec2(g.s(50.0), g.s(22.0)), with_alpha(back, look.glow() * (0.35 + boost * 0.4)));
+    let stroke = Stroke::new(g.s(2.8), back);
+    painter.line_segment([g.p(96.0, 229.0 + dy), g.p(118.0, 229.0 + dy)], stroke);
+    painter.line_segment([g.p(96.0, 229.0 + dy), g.p(102.0, 224.0 + dy)], stroke);
+    painter.line_segment([g.p(96.0, 229.0 + dy), g.p(102.0, 234.0 + dy)], stroke);
+    painter.line_segment([g.p(118.0, 229.0 + dy), g.p(118.0, 237.0 + dy)], stroke);
+    let bar = g.r(82.0, 244.0 + dy, 72.0, 4.0);
+    glow(painter, tex, bar.center(), bar.size() * vec2(1.5, 5.0), with_alpha(look.at(115.0), look.glow() * 0.5));
+    painter.rect_filled(bar, g.s(2.0), look.at(115.0));
+
+    // EQ: a backlit translucent capsule, partly under the knob.
+    let pressed = car.pressed(Btn::Eq);
+    let eq = g.r(268.0, 110.0, 130.0, 84.0).translate(vec2(0.0, if pressed { g.s(1.5) } else { 0.0 }));
+    painter.rect_filled(g.r(262.0, 104.0, 142.0, 96.0), g.s(48.0), grey(3));
+    glow(painter, tex, eq.center(), eq.size() * vec2(1.5, 1.9), with_alpha(look.at(333.0), look.glow() * 0.45));
+    let lit = look.at(333.0);
+    let boost = car.flashing(Btn::Eq);
+    let lit = if boost > 0.0 { mix(lit, Color32::WHITE, boost * 0.35) } else { lit };
+    shaded(painter, tex, eq, g.s(42.0), mix(lit, Color32::WHITE, 0.25), mix(lit, Color32::BLACK, 0.35));
+    // Glass on top of the light.
+    shaded(painter, tex, eq.shrink2(vec2(g.s(10.0), g.s(6.0))).translate(vec2(0.0, -g.s(4.0))), g.s(34.0), Color32::from_white_alpha(70), Color32::TRANSPARENT);
+    painter.rect_stroke(eq, g.s(42.0), Stroke::new(g.s(1.5), Color32::from_black_alpha(160)), StrokeKind::Inside);
+    painter.text(g.p(347.0, 153.0), Align2::CENTER_CENTER, "EQ", theme::bold(g.s(20.0)), Color32::from_black_alpha(200));
+    for (index, height) in [5.0, 8.0, 11.0, 14.0, 9.0].iter().enumerate() {
+        let x = 364.0 + index as f32 * 4.0;
+        painter.rect_filled(g.r(x, 160.0 - height, 2.6, *height), 0.0, Color32::from_black_alpha(190));
+    }
+    print(painter, g, 333.0, 100.0, "↔LIST", 9.0);
+
+    paint_knob(painter, tex, g, look, car);
 
     // MIC, logo, Bluetooth lamp
-    painter.circle_filled(g.p(309.0, 75.0), g.s(4.0), dark(0));
-    painter.circle_stroke(g.p(309.0, 75.0), g.s(4.0), Stroke::new(g.s(1.0), dark(60)));
-    painter.text(g.p(316.0, 75.0), Align2::LEFT_CENTER, "MIC", theme::bold(g.s(9.5)), dark(190));
-    painter.text(g.p(505.0, 81.0), Align2::CENTER_CENTER, "ViceTune", theme::bold(g.s(25.0)), dark(205));
+    painter.circle_filled(g.p(309.0, 75.0), g.s(4.2), grey(0));
+    painter.circle_stroke(g.p(309.0, 75.0), g.s(4.2), Stroke::new(g.s(1.0), grey(70)));
+    painter.text(g.p(317.0, 75.0), Align2::LEFT_CENTER, "MIC", theme::bold(g.s(9.0)), grey(178));
+    let logo = theme::bold(g.s(26.0));
+    painter.text(g.p(506.0, 82.0), Align2::CENTER_CENTER, "ViceTune", logo.clone(), grey(0));
+    painter.text(g.p(505.0, 80.5), Align2::CENTER_CENTER, "ViceTune", logo, grey(214));
     let remote = now.is_some_and(|now| !now.local);
-    let bt = if remote && car.power { Color32::from_rgb(170, 185, 255) } else { dark(110) };
+    let bt = if remote && car.power { Color32::from_rgb(150, 170, 255) } else { grey(96) };
+    if remote && car.power {
+        glow(painter, tex, g.p(855.0, 79.0), vec2(g.s(30.0), g.s(24.0)), Color32::from_rgba_unmultiplied(90, 120, 255, 80));
+    }
     painter.text(g.p(855.0, 79.0), Align2::CENTER_CENTER, "BT", theme::bold(g.s(10.0)), bt);
 
-    // USB slot and model
+    // USB port under its rubber flap
     let usb = g.r(869.0, 98.0, 66.0, 102.0);
-    painter.rect_filled(usb, g.s(3.0), dark(16));
-    painter.rect_stroke(usb, g.s(3.0), Stroke::new(g.s(1.2), dark(44)), StrokeKind::Inside);
-    painter.rect_filled(g.r(878.0, 106.0, 42.0, 86.0), g.s(2.0), dark(3));
-    text(painter, g, 902.0, 226.0, "VT-S1BT", 10.0, dark(200));
+    painter.rect_filled(usb.expand(g.s(2.0)), g.s(5.0), grey(2));
+    shaded(painter, tex, usb, g.s(4.0), grey(38), grey(14));
+    painter.rect_stroke(usb, g.s(4.0), Stroke::new(g.s(1.0), Color32::from_white_alpha(26)), StrokeKind::Inside);
+    painter.rect_filled(g.r(879.0, 107.0, 40.0, 84.0), g.s(3.0), grey(9));
+    print(painter, g, 899.0, 149.0, "USB", 9.0);
+    print(painter, g, 902.0, 226.0, "VT-S1BT", 9.5);
 
-    // Labels and the lit lines above the bottom row
-    painter.text(g.p(296.0, 215.0), Align2::LEFT_CENTER, "TRACK", theme::bold(g.s(10.0)), look.at(300.0));
-    rule(painter, g, look, 291.0, 96.0);
-    icon(ui, g, Icon::ChevronUp, 447.0, 214.0, 14.0, look.at(447.0));
-    icon(ui, g, Icon::ChevronDown, 516.0, 214.0, 14.0, look.at(516.0));
-    rule(painter, g, look, 426.0, 112.0);
-    icon(ui, g, Icon::PlayFilled, 657.0, 214.0, 10.0, look.at(657.0));
-    icon(ui, g, Icon::PauseFilled, 670.0, 214.0, 10.0, look.at(670.0));
-    rule(painter, g, look, 577.0, 110.0);
-    icon(ui, g, Icon::Shuffle, 746.0, 214.0, 13.0, look.at(746.0));
-    icon(ui, g, Icon::Repeat, 816.0, 214.0, 13.0, look.at(816.0));
-    rule(painter, g, look, 725.0, 111.0);
+    // The lit legends and lines above the bottom keys
+    lit_text(painter, tex, g, look, (314.0, 214.0), "TRACK", 9.5, 0.0);
+    rule(painter, tex, g, look, 291.0, 96.0);
+    icon(ui, g, Icon::ChevronUp, 447.0, 213.0, 14.0, look.at(447.0));
+    icon(ui, g, Icon::ChevronDown, 516.0, 213.0, 14.0, look.at(516.0));
+    rule(painter, tex, g, look, 426.0, 112.0);
+    icon(ui, g, Icon::PlayFilled, 657.0, 213.0, 10.0, look.at(657.0));
+    icon(ui, g, Icon::PauseFilled, 670.0, 213.0, 10.0, look.at(670.0));
+    rule(painter, tex, g, look, 577.0, 110.0);
+    icon(ui, g, Icon::Shuffle, 746.0, 213.0, 13.0, look.at(746.0));
+    icon(ui, g, Icon::Repeat, 816.0, 213.0, 13.0, look.at(816.0));
+    rule(painter, tex, g, look, 725.0, 111.0);
 
-    // Track button: two skewed halves
+    // Track key: two slanted halves
     for (index, (btn, glyph)) in [(Btn::Prev, Icon::SkipBackFilled), (Btn::Next, Icon::SkipForwardFilled)]
         .into_iter()
         .enumerate()
     {
         let x = 236.0 + index as f32 * 73.0;
-        skewed(painter, g, x, 233.0, 72.0, 25.0, car.pressed(btn));
-        icon(ui, g, glyph, x + 38.0, 245.5, 13.0, look.at(x + 36.0));
+        let center = slanted_key(painter, g, x, 233.0, 72.0, 26.0, car.pressed(btn));
+        let boost = car.flashing(btn);
+        glow(painter, tex, center, vec2(g.s(40.0), g.s(24.0)), with_alpha(look.at(x + 36.0), look.glow() * (0.3 + boost * 0.5)));
+        let rect = Rect::from_center_size(center, Vec2::splat(g.s(13.0)));
+        glyph.image(look.at(x + 36.0), g.s(13.0)).paint_at(ui, rect);
     }
-    // Buttons 1 to 6
+    // Keys 1 to 6
     for (index, x) in NUM_X.iter().enumerate() {
         let btn = Btn::Num(index as u8 + 1);
-        skewed(painter, g, x - 26.0, 233.0, 52.0, 25.0, car.pressed(btn));
-        text(painter, g, *x + 2.0, 245.5, &(index + 1).to_string(), 17.0, look.at(*x));
+        let center = slanted_key(painter, g, x - 27.0, 233.0, 54.0, 26.0, car.pressed(btn));
+        let label = (index + 1).to_string();
+        let boost = car.flashing(btn);
+        let color = look.at(*x);
+        glow(painter, tex, center, vec2(g.s(34.0), g.s(30.0)), with_alpha(color, look.glow() * (0.3 + boost * 0.5)));
+        let color = if boost > 0.0 { mix(color, Color32::WHITE, boost * 0.45) } else { color };
+        painter.text(center + vec2(g.s(1.0), 0.0), Align2::CENTER_CENTER, label, theme::bold(g.s(16.0)), color);
     }
-    let _ = app;
 }
 
-fn rule(painter: &egui::Painter, g: Geo, look: Look, x: f32, w: f32) {
-    painter.rect_filled(g.r(x, 221.0, w, 1.4), 0.0, look.at(x + w / 2.0));
-    painter.rect_filled(g.r(x, 220.0, w, 3.4), 0.0, look.at_alpha(x + w / 2.0, 0.15));
-}
-
-fn text(painter: &egui::Painter, g: Geo, x: f32, y: f32, label: &str, size: f32, color: Color32) {
-    painter.text(g.p(x, y), Align2::CENTER_CENTER, label, theme::bold(g.s(size)), color);
+fn rule(painter: &Painter, tex: Tex, g: Geo, look: Look, x: f32, w: f32) {
+    let line = g.r(x, 221.0, w, 1.4);
+    glow(painter, tex, line.center(), vec2(line.width() * 1.15, g.s(10.0)), with_alpha(look.at(x + w / 2.0), look.glow() * 0.35));
+    painter.rect_filled(line, 0.0, look.at(x + w / 2.0));
 }
 
 fn icon(ui: &Ui, g: Geo, glyph: Icon, x: f32, y: f32, size: f32, color: Color32) {
@@ -930,37 +1148,69 @@ fn icon(ui: &Ui, g: Geo, glyph: Icon, x: f32, y: f32, size: f32, color: Color32)
     glyph.image(color, g.s(size)).paint_at(ui, rect);
 }
 
-fn button_body(painter: &egui::Painter, g: Geo, rect: Rect, pressed: bool, radius: f32) {
-    let rect = if pressed { rect.translate(vec2(0.0, g.s(1.0))) } else { rect };
-    painter.rect_filled(rect.expand(g.s(1.0)), g.s(radius + 1.0), dark(0));
-    painter.rect_filled(rect, g.s(radius), dark(if pressed { 46 } else { 30 }));
-    painter.rect_filled(
-        Rect::from_min_size(rect.min, vec2(rect.width(), rect.height() * 0.45)),
-        g.s(radius),
-        dark(if pressed { 52 } else { 36 }),
-    );
-}
-
-fn skewed(painter: &egui::Painter, g: Geo, x: f32, y: f32, w: f32, h: f32, pressed: bool) {
-    let lean = h * 0.45;
-    let dy = if pressed { 1.0 } else { 0.0 };
-    let points = vec![
-        g.p(x + lean, y + dy),
-        g.p(x + w, y + dy),
-        g.p(x + w - lean, y + h + dy),
-        g.p(x, y + h + dy),
-    ];
-    painter.add(Shape::convex_polygon(
-        points,
-        dark(if pressed { 48 } else { 30 }),
-        Stroke::new(g.s(1.0), dark(0)),
-    ));
+/// The volume knob: a bezel, the light pipe ring, and a brushed aluminium
+/// cap with a knurled grip that turns with every detent.
+fn paint_knob(painter: &Painter, tex: Tex, g: Geo, look: Look, car: &CarState) {
+    let center = g.p(213.0, 155.0);
+    let angle = car.knob_angle;
+    // Bezel and its shadow on the faceplate
+    painter.circle_filled(center + vec2(0.0, g.s(3.0)), g.s(92.0), Color32::from_black_alpha(160));
+    painter.circle_filled(center, g.s(90.0), grey(6));
+    painter.circle_stroke(center, g.s(89.0), Stroke::new(g.s(1.5), Color32::from_white_alpha(22)));
+    painter.circle_stroke(center, g.s(80.0), Stroke::new(g.s(10.0), grey(14)));
+    // The light pipe
+    let ring = look.at(213.0);
+    glow(painter, tex, center, Vec2::splat(g.s(205.0)), with_alpha(ring, look.glow() * 0.55));
+    painter.circle_filled(center, g.s(66.0), grey(4));
+    painter.circle_stroke(center, g.s(72.0), Stroke::new(g.s(6.5), ring));
+    painter.circle_stroke(center, g.s(72.0), Stroke::new(g.s(2.0), with_alpha(mix(ring, Color32::WHITE, 0.55), look.glow())));
+    // The cap: brushed aluminium, a fan whose shade depends on the angle,
+    // so its highlights stay put while the grip turns under them.
+    let cap = g.s(61.0);
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(center, grey(62));
+    let steps = 96;
+    for step in 0..=steps {
+        let a = step as f32 / steps as f32 * std::f32::consts::TAU;
+        let light = 0.5 + 0.5 * (2.0 * a - 0.9).cos();
+        let shade = (28.0 + 60.0 * light * light) as u8;
+        mesh.colored_vertex(center + vec2(a.cos(), a.sin()) * cap, grey(shade));
+    }
+    for step in 0..steps {
+        mesh.add_triangle(0, step + 1, step + 2);
+    }
+    painter.add(Shape::mesh(mesh));
+    // Knurled grip around the rim, turning with the knob
+    let ridges = 60;
+    for ridge in 0..ridges {
+        let a = angle + ridge as f32 / ridges as f32 * std::f32::consts::TAU;
+        let dir = vec2(a.cos(), a.sin());
+        let light = 0.5 + 0.5 * (2.0 * a - 0.9).cos();
+        let color = if ridge % 2 == 0 { grey((18.0 + 30.0 * light) as u8) } else { grey((40.0 + 70.0 * light) as u8) };
+        painter.line_segment([center + dir * (cap - g.s(7.0)), center + dir * cap], Stroke::new(g.s(2.2), color));
+    }
+    painter.circle_stroke(center, cap, Stroke::new(g.s(1.2), grey(10)));
+    painter.circle_stroke(center, cap - g.s(7.5), Stroke::new(g.s(1.0), Color32::from_black_alpha(120)));
+    // Concentric machining on the face
+    for ring_index in 0..7 {
+        let r = g.s(8.0 + ring_index as f32 * 6.5);
+        painter.circle_stroke(center, r, Stroke::new(g.s(0.6), Color32::from_black_alpha(36)));
+    }
+    painter.circle_filled(center, g.s(7.0), grey(38));
+    painter.circle_stroke(center, g.s(7.0), Stroke::new(g.s(1.0), Color32::from_black_alpha(100)));
+    // The pointer dimple, lit
+    let mark = angle - std::f32::consts::FRAC_PI_2;
+    let dot = center + vec2(mark.cos(), mark.sin()) * g.s(44.0);
+    glow(painter, tex, dot, Vec2::splat(g.s(16.0)), with_alpha(look.at(213.0), look.glow() * 0.7));
+    painter.circle_filled(dot, g.s(2.8), look.at(213.0));
 }
 
 // ---------------------------------------------------------------- display
 
+#[allow(clippy::too_many_arguments)]
 fn paint_display(
-    painter: &egui::Painter,
+    painter: &Painter,
+    tex: Tex,
     g: Geo,
     look: Look,
     car: &mut CarState,
@@ -969,60 +1219,91 @@ fn paint_display(
     time: f32,
 ) {
     let rect = g.r(454.0, 95.0, 361.0, 90.0);
-    painter.rect_filled(rect, g.s(5.0), dark(4));
-    painter.rect_stroke(rect, g.s(5.0), Stroke::new(g.s(1.0), dark(28)), StrokeKind::Inside);
+    // Recessed into the faceplate: a dark lip above, a light one below.
+    painter.rect_filled(rect.expand(g.s(4.0)), g.s(8.0), grey(2));
+    painter.line_segment(
+        [rect.left_bottom() + vec2(g.s(4.0), g.s(4.0)), rect.right_bottom() + vec2(-g.s(4.0), g.s(4.0))],
+        Stroke::new(g.s(1.0), Color32::from_white_alpha(30)),
+    );
+    shaded(painter, tex, rect, g.s(5.0), Color32::from_rgb(10, 12, 16), Color32::from_rgb(3, 4, 6));
 
+    let awake = car.power || car.off_at.is_some();
+    let dim = look.dim;
     // Indicators along the top.
-    let lit = |on: bool| {
-        if on && car.power {
-            Color32::from_rgba_unmultiplied(240, 244, 255, (235.0 * look.dim) as u8)
+    let indicator = |on: bool| {
+        if on && awake {
+            Color32::from_rgba_unmultiplied(236, 242, 255, (240.0 * dim) as u8)
         } else {
-            Color32::from_white_alpha(16)
+            Color32::from_rgba_unmultiplied(255, 255, 255, 12)
         }
     };
     let eq_on = app.settings.eq_on;
     let shuffle = now.is_some_and(|now| now.shuffle);
     let repeat = now.map_or(RepeatMode::Off, |now| now.repeat);
+    let playing = now.is_some_and(|now| now.playing);
     for (x, label, on) in [
-        (468.0, "P-CH", car.pmode),
+        (468.0, "P.CH", car.pmode),
         (500.0, "LIST", car.list.is_some()),
-        (530.0, "EQ", eq_on),
-        (742.0, "SHUF", shuffle),
-        (774.0, if repeat == RepeatMode::Track { "RPT1" } else { "RPT" }, repeat != RepeatMode::Off),
+        (529.0, "EQ", eq_on),
+        (551.0, "▶", playing),
+        (705.0, "RDM", shuffle),
+        (737.0, if repeat == RepeatMode::Track { "RPT 1" } else { "RPT" }, repeat != RepeatMode::Off),
+        (776.0, "SPTFY", true),
     ] {
-        painter.text(g.p(x, 104.0), Align2::LEFT_CENTER, label, theme::bold(g.s(8.0)), lit(on));
+        painter.text(g.p(x, 104.0), Align2::LEFT_CENTER, label, theme::bold(g.s(7.5)), indicator(on));
     }
 
-    // The dot matrix.
-    let grid = frame(car, app, now, time);
-    let pitch = (g.s(361.0) * 0.94 / COLS as f32).min(g.s(90.0) * 0.62 / ROWS as f32);
+    // The dot matrix: ghost cells always faintly visible, lit dots with bloom.
+    let (grid, brightness) = frame(car, app, now, time);
+    let pitch = (g.s(361.0) * 0.94 / COLS as f32).min(g.s(90.0) * 0.64 / ROWS as f32);
     let origin = pos2(
         rect.center().x - pitch * COLS as f32 / 2.0 + pitch / 2.0,
         rect.min.y + rect.height() * 0.6 - pitch * ROWS as f32 / 2.0 + pitch / 2.0,
     );
-    let radius = pitch * 0.36;
-    let ghost = Color32::from_white_alpha(11);
-    let on = Color32::from_rgba_unmultiplied(246, 248, 255, (255.0 * look.dim) as u8);
-    let glow = Color32::from_rgba_unmultiplied(255, 255, 255, (40.0 * look.dim) as u8);
+    let radius = pitch * 0.37;
+    let level = dim * brightness;
+    let ghost = Color32::from_rgba_unmultiplied(170, 190, 220, 14);
+    let on = Color32::from_rgba_unmultiplied(238, 244, 255, (255.0 * level) as u8);
+    let bloom = Color32::from_rgba_unmultiplied(190, 215, 255, (70.0 * level) as u8);
     for (x, column) in grid.iter().enumerate() {
         for (y, &dot) in column.iter().enumerate() {
             let center = origin + vec2(x as f32 * pitch, y as f32 * pitch);
             if dot {
-                painter.circle_filled(center, radius * 1.7, glow);
-                painter.circle_filled(center, radius, on);
-            } else {
-                painter.circle_filled(center, radius, ghost);
+                glow(painter, tex, center, Vec2::splat(pitch * 2.6), bloom);
             }
         }
     }
+    for (x, column) in grid.iter().enumerate() {
+        for (y, &dot) in column.iter().enumerate() {
+            let center = origin + vec2(x as f32 * pitch, y as f32 * pitch);
+            painter.circle_filled(center, radius, if dot { on } else { ghost });
+        }
+    }
+
+    // Glass: a soft reflection across the top half, and the edge of the pane.
+    painter.add(Shape::convex_polygon(
+        vec![
+            rect.left_top() + vec2(g.s(2.0), g.s(2.0)),
+            rect.right_top() + vec2(-g.s(2.0), g.s(2.0)),
+            rect.right_top() + vec2(-g.s(2.0), g.s(18.0)),
+            rect.left_top() + vec2(g.s(2.0), g.s(40.0)),
+        ],
+        Color32::from_white_alpha(7),
+        Stroke::NONE,
+    ));
+    painter.rect_stroke(rect, g.s(5.0), Stroke::new(g.s(1.0), Color32::from_white_alpha(14)), StrokeKind::Inside);
 }
 
 type Grid = [[bool; ROWS]; COLS];
 
-fn frame(car: &mut CarState, app: &mut App, now: Option<&NowPlaying>, time: f32) -> Grid {
+/// What the dots show this frame, and how bright (the clock of a sleeping
+/// unit glows faintly).
+fn frame(car: &mut CarState, app: &mut App, now: Option<&NowPlaying>, time: f32) -> (Grid, f32) {
     let mut grid = [[false; ROWS]; COLS];
-    if !car.power {
-        return grid;
+    if !car.power && car.off_at.is_none() {
+        let clock = jiff::Zoned::now().strftime("%H:%M").to_string();
+        place(&mut grid, &clock, car, true);
+        return (grid, 0.28);
     }
     let message = match &car.msg {
         Some((text, until)) if Instant::now() < *until => Some(text.clone()),
@@ -1031,19 +1312,34 @@ fn frame(car: &mut CarState, app: &mut App, now: Option<&NowPlaying>, time: f32)
             None
         }
     };
+    let greeting = match car.boot {
+        Some(at) if at.elapsed() < Duration::from_millis(900) => Some("HELLO".to_owned()),
+        Some(at) if at.elapsed() < Duration::from_millis(1900) => Some("SPOTIFY".to_owned()),
+        _ => {
+            car.boot = None;
+            None
+        }
+    };
     let mode = MODES[car.mode];
-    if message.is_none() && car.list.is_none() && mode == Mode::Spectrum {
+    let text = message.or(greeting);
+    if text.is_none() && car.list.is_none() && mode == Mode::Spectrum {
         spectrum(car, app, now, time, &mut grid);
-        return grid;
+        return (grid, 1.0);
     }
-    let text = message.unwrap_or_else(|| current_text(car, app, now, mode));
+    let text = text.unwrap_or_else(|| current_text(car, app, now, mode));
+    place(&mut grid, &text, car, false);
+    (grid, 1.0)
+}
+
+/// Puts `text` on the dots: centred if it fits, scrolling otherwise.
+fn place(grid: &mut Grid, text: &str, car: &mut CarState, still: bool) {
     if text != car.marquee.0 {
-        car.marquee = (text.clone(), Instant::now());
+        car.marquee = (text.to_owned(), Instant::now());
     }
-    let columns = text_columns(&text);
+    let columns = text_columns(text);
     let used = columns.len().saturating_sub(1);
-    if used <= COLS {
-        let offset = (COLS - used) / 2;
+    if used <= COLS || still {
+        let offset = COLS.saturating_sub(used) / 2;
         for (index, column) in columns.into_iter().enumerate() {
             if offset + index < COLS {
                 grid[offset + index] = column;
@@ -1061,7 +1357,6 @@ fn frame(car: &mut CarState, app: &mut App, now: Option<&NowPlaying>, time: f32)
             }
         }
     }
-    grid
 }
 
 fn current_text(car: &CarState, app: &mut App, now: Option<&NowPlaying>, mode: Mode) -> String {
@@ -1088,7 +1383,7 @@ fn current_text(car: &CarState, app: &mut App, now: Option<&NowPlaying>, mode: M
         Mode::Time => {
             let clock = |ms: u32| format!("{}:{:02}", ms / 60_000, ms / 1000 % 60);
             let state = if now.playing { '▶' } else { '‖' };
-            format!("{} {state} {}", clock(now.position_ms), clock(now.duration_ms))
+            format!("{state} {}  {}", clock(now.position_ms), clock(now.duration_ms))
         }
         Mode::Clock => jiff::Zoned::now().strftime("%H:%M").to_string(),
         Mode::Lyrics => {

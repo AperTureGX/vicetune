@@ -1648,7 +1648,7 @@ impl App {
         self.applied_dark = None;
         self.forget_skin_textures();
         #[cfg(target_os = "linux")]
-        if self.settings.winamp_window {
+        if self.settings.winamp_window || self.car.open {
             crate::hyprland::bare_skin_windows();
         } else {
             crate::hyprland::keep_borders();
@@ -1683,6 +1683,12 @@ impl App {
         // come back with no title bar and nothing in the app to leave it
         // (#1127).
         let lyrics_left = self.session_lyrics_fullscreen_from.take();
+        if self.car.open && !self.settings.winamp_window {
+            // The radio sizes itself, like the mini player.
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(false));
+            return;
+        }
         if self.settings.winamp_window {
             // The mini player sizes itself; the big window's geometry
             // waits here for its return. eframe may have restored the big
@@ -4735,7 +4741,7 @@ impl App {
         }
         // The zoom is the main window's: a pass without a window, or in the
         // mini player at its own scale, neither applies nor saves it.
-        let main_window = !self.window_hidden && !self.settings.winamp_window;
+        let main_window = !self.window_hidden && !self.settings.winamp_window && !self.car.open;
         // Each new main window takes the saved zoom; Ctrl+plus/minus is
         // remembered for the next start.
         if main_window
@@ -14238,16 +14244,19 @@ impl App {
                 }
             }
             Action::ToggleCarRadio => {
-                // The car radio draws inside the main window; the mini
-                // player has its own window, so leave that first.
-                let native_frame = !self.settings.custom_titlebar;
-                if self.car.open {
-                    self.car.leave(ctx, native_frame);
-                } else if !self.settings.winamp_window {
-                    if self.lyrics_fullscreen.is_some() {
-                        self.leave_lyrics_fullscreen(ctx);
+                // The radio is a window of its own, like the mini player:
+                // this window closes and the loop in `main` opens the other.
+                if !self.settings.winamp_window {
+                    if self.car.open {
+                        self.car.open = false;
+                    } else {
+                        if self.lyrics_fullscreen.is_some() {
+                            self.leave_lyrics_fullscreen(ctx);
+                        }
+                        self.car.switch_on();
                     }
-                    self.car.enter(ctx, native_frame);
+                    self.switch_intent = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
             Action::ToggleWinampWindow => {
@@ -14932,7 +14941,9 @@ impl App {
         if self.window_hidden || self.switch_intent {
             return;
         }
-        if self.settings.winamp_window {
+        if self.car.open {
+            self.car.geometry.remember(ctx);
+        } else if self.settings.winamp_window {
             self.winamp.geometry.remember(ctx);
         } else if self.lyrics_fullscreen.is_none() && self.lyrics_fullscreen_restoring.is_none() {
             self.window_geometry.remember(ctx);
@@ -14950,6 +14961,7 @@ impl App {
         if self.window_hidden
             || self.switch_intent
             || self.settings.winamp_window
+            || self.car.open
             || self.lyrics_fullscreen.is_some()
             || self.lyrics_fullscreen_restoring.is_some()
             || crate::window::fixed_size()
@@ -15349,11 +15361,14 @@ impl App {
         if self.settings.winamp_window && needs_sign_in && !self.switch_intent {
             self.actions.push(Action::ToggleWinampWindow);
         }
+        if self.car.open && needs_sign_in && !self.switch_intent {
+            self.actions.push(Action::ToggleCarRadio);
+        }
         if self.lyrics_after_switch && !self.settings.winamp_window && !self.switch_intent {
             self.lyrics_after_switch = false;
             self.actions.push(Action::SetLyricsFullscreen(true));
         }
-        if self.car.open && !self.settings.winamp_window && !needs_sign_in {
+        if self.car.open && !self.settings.winamp_window {
             crate::ui::car_radio::show(self, ui);
         } else if self.settings.winamp_window {
             crate::ui::winamp::show(self, ui);

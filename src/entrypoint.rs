@@ -782,6 +782,20 @@ struct MiniWindow {
 
 impl MiniWindow {
     fn wanted(app: &app::App) -> Option<Self> {
+        if !app.settings.winamp_window && app.car.open {
+            // ViceTune's car radio: a borderless, see-through window of its
+            // own, so nothing but the radio shows.
+            return Some(Self {
+                size: spotifast::ui::car_radio::WINDOW_SIZE,
+                geometry: Geometry {
+                    position: app.car.geometry.position,
+                    ..Geometry::default()
+                },
+                on_top: false,
+                taskbar: true,
+                storage_path: app.dirs.cache.join("car-radio.ron"),
+            });
+        }
         app.settings.winamp_window.then(|| Self {
             size: spotifast::ui::winamp::initial_size(&app.settings, &app.winamp.skin),
             geometry: Geometry {
@@ -1624,7 +1638,7 @@ impl eframe::App for Shell {
     /// The mini player's window is see-through where the skin leaves it
     /// out; the big window paints itself over eframe's own ground.
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        if self.app.settings.winamp_window {
+        if self.app.settings.winamp_window || self.app.car.open {
             [0.0; 4]
         } else {
             egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180).to_normalized_gamma_f32()
