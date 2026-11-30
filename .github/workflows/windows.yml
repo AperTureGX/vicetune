@@ -1,0 +1,140 @@
+name: Build ViceTune for Windows
+
+# Every push to main builds ViceTune and publishes it as a numbered release,
+# v1.0.<build number>, marked as the latest. Copies of ViceTune find it there
+# and update themselves from inside the app.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    env:
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@v4
+
+      # The build number makes the version, so each release is newer than
+      # the last and the in-app updater offers it.
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $version = "1.0.${{ github.run_number }}"
+          (Get-Content Cargo.toml -Raw) -replace '(?m)^version = "[^"]*"', "version = `"$version`"" | Set-Content Cargo.toml -NoNewline
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Building ViceTune $version"
+
+      # rust-toolchain.toml pins the compiler; rustup installs that version
+      # the first time cargo runs here.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: rustup target add x86_64-pc-windows-msvc
+
+      # MilkDrop's libprojectM reads OpenGL through GLEW on Windows.
+      - name: GLEW for MilkDrop
+        run: vcpkg install glew:x64-windows-static
+
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      # The updater checks that a download answers --version with
+      # "vicetune <version>".
+      - name: Check the version it reports
+        shell: pwsh
+        run: |
+          $reported = (& target\x86_64-pc-windows-msvc\release\vicetune.exe --version | Out-String).Trim()
+          if ($reported -ne "vicetune ${{ steps.version.outputs.version }}") { throw "vicetune.exe reports '$reported'" }
+
+      # Two downloads, both of which the in-app updater can update from:
+      #   vicetune-v<version>-x86_64-pc-windows-msvc-setup.exe, the installer
+      #     (to %LOCALAPPDATA%\Programs\ViceTune, with a desktop shortcut);
+      #     an installed copy updates by running the next one silently.
+      #   vicetune-v<version>-x86_64-pc-windows-msvc.zip, the portable copy,
+      #     which writes its own hidden vicetune-portable.txt marker.
+      # checksums.txt lists both.
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $stem = "vicetune-v$version-x86_64-pc-windows-msvc"
+          $exe = Resolve-Path target\x86_64-pc-windows-msvc\release\vicetune.exe
+          New-Item -ItemType Directory -Force "dist\$stem" | Out-Null
+          Copy-Item $exe "dist\$stem\vicetune.exe"
+          Copy-Item LICENSE, README.md "dist\$stem\"
+          Push-Location dist
+          7z a -tzip "$stem.zip" "$stem" | Out-Null
+          Pop-Location
+
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Null
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          $out = (Resolve-Path dist).Path
+          & $iscc /Q "/DVersion=$version" "/DBinary=$exe" "/DOutputDir=$out" packaging\windows\vicetune.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+
+          Push-Location dist
+          $lines = foreach ($file in @("$stem-setup.exe", "$stem.zip")) {
+            "$((Get-FileHash $file -Algorithm SHA256).Hash.ToLower())  $file"
+          }
+          [IO.File]::WriteAllText("$PWD\checksums.txt", ($lines -join "`n") + "`n")
+          Pop-Location
+          "zip=dist/$stem.zip" >> $env:GITHUB_OUTPUT
+          "setup=dist/$stem-setup.exe" >> $env:GITHUB_OUTPUT
+
+      # The updater installs only releases whose checksums.txt is signed
+      # with ViceTune's key, kept in the VICETUNE_SIGNING_KEY secret.
+      - name: Sign the checksums
+        shell: pwsh
+        env:
+          VICETUNE_SIGNING_KEY: ${{ secrets.VICETUNE_SIGNING_KEY }}
+        run: |
+          python -m pip install --quiet --disable-pip-version-check cryptography
+          python .github/scripts/sign-checksums.py dist/checksums.txt dist/checksums.txt.sig
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViceTune-${{ steps.version.outputs.version }}-windows-x64
+          path: |
+            ${{ steps.package.outputs.setup }}
+            ${{ steps.package.outputs.zip }}
+            dist/checksums.txt
+            dist/checksums.txt.sig
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          # The old rolling "latest" release is not a version the updater can read.
+          gh release delete latest --yes --cleanup-tag 2>$null
+          $global:LASTEXITCODE = 0
+          $notes = "ViceTune $version for Windows. New here? Download the -setup.exe and run it: ViceTune installs for you, with a desktop shortcut, and from then on updates itself. (The .zip is a portable copy.)"
+          gh release create "v$version" "${{ steps.package.outputs.setup }}" "${{ steps.package.outputs.zip }}" dist/checksums.txt dist/checksums.txt.sig `
+            --title "ViceTune $version" --notes $notes --target $env:GITHUB_SHA --latest
