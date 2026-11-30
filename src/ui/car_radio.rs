@@ -39,8 +39,25 @@ use crate::theme::{self, Icon};
 /// The head unit's design size; everything below is placed in these units.
 const W: f32 = 1000.0;
 const H: f32 = 307.0;
-/// The radio window's size on screen.
-pub const WINDOW_SIZE: Vec2 = vec2(960.0, 960.0 * H / W);
+/// The radio window's width when first opened, and the range it resizes in.
+pub const DEFAULT_WIDTH: f32 = 960.0;
+const MIN_WIDTH: f32 = 420.0;
+const MAX_WIDTH: f32 = 2600.0;
+
+/// The radio window's size on screen for a width; the height keeps the
+/// head unit's proportions.
+pub fn window_size(width: f32) -> Vec2 {
+    let width = if width.is_finite() { width.clamp(MIN_WIDTH, MAX_WIDTH) } else { DEFAULT_WIDTH };
+    vec2(width.round(), (width * H / W).round())
+}
+
+/// Puts the radio window at `width`, keeping its proportions.
+fn resize_window(ctx: &egui::Context, width: f32) {
+    let size = window_size(width);
+    ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(size));
+    ctx.send_viewport_cmd(ViewportCommand::MaxInnerSize(size));
+    ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+}
 const HOLD: Duration = Duration::from_millis(650);
 const REPEAT: Duration = Duration::from_millis(400);
 const COLS: usize = 60;
@@ -152,6 +169,8 @@ pub struct CarState {
     pub open: bool,
     /// Where the radio window was, for the next time it opens.
     pub geometry: fastframe_shell::window::Geometry,
+    /// A resize under way: the width and pointer x where the drag began.
+    resizing: Option<(f32, f32)>,
     power: bool,
     /// When the power-off goodbye ends and the lights go out.
     off_at: Option<Instant>,
@@ -192,6 +211,7 @@ impl Default for CarState {
         Self {
             open: false,
             geometry: Default::default(),
+            resizing: None,
             power: true,
             off_at: None,
             boot: None,
@@ -452,6 +472,30 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
         let btn = Btn::Num(index as u8 + 1);
         add(btn, car.track(ui, g.r(x - 27.0, 233.0, 54.0, 26.0), btn, false));
     }
+    // The resize grip in the bottom-right corner: drag to make the whole
+    // radio bigger or smaller, keeping its shape.
+    let grip_rect = g.r(966.0, 273.0, 30.0, 30.0);
+    let grip = ui
+        .interact(grip_rect, Id::new("vicetune-car-resize"), Sense::drag())
+        .on_hover_cursor(egui::CursorIcon::ResizeNwSe);
+    if grip.drag_started() {
+        if let Some(pointer) = grip.interact_pointer_pos() {
+            car.resizing = Some((app.settings.car_width, pointer.x));
+        }
+    }
+    if let (Some((width, from)), Some(pointer)) = (car.resizing, ctx.pointer_latest_pos()) {
+        // The window grows from its top-left corner, so the pointer's x
+        // inside it measures the new width directly.
+        let wanted = window_size(width + pointer.x - from).x;
+        if (wanted - full.width()).abs() >= 1.0 {
+            resize_window(&ctx, wanted);
+        }
+        if grip.drag_stopped() || !ctx.input(|input| input.pointer.primary_down()) {
+            car.resizing = None;
+            app.settings.car_width = window_size(full.width()).x;
+            app.actions.push(Action::SettingsChanged);
+        }
+    }
     let close_rect = g.r(962.0, 6.0, 30.0, 30.0);
     let show_close = ui.rect_contains_pointer(unit);
     if show_close {
@@ -537,6 +581,20 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
                 .map(|key| input.key_pressed(key)),
         )
     });
+    // + and - make the radio bigger or smaller, a tenth at a time.
+    let grow = ctx.input(|input| {
+        (input.key_pressed(Key::Plus) || input.key_pressed(Key::Equals)) as i32
+            - input.key_pressed(Key::Minus) as i32
+    });
+    if grow != 0 && car.resizing.is_none() {
+        let width = window_size(app.settings.car_width * if grow > 0 { 1.1 } else { 1.0 / 1.1 }).x;
+        if width != app.settings.car_width {
+            app.settings.car_width = width;
+            resize_window(&ctx, width);
+            app.actions.push(Action::SettingsChanged);
+            car.say(format!("SIZE {}%", (width / DEFAULT_WIDTH * 100.0).round()), 900);
+        }
+    }
     let (escape, space, arrows, left, right, digits) = keys;
     if left {
         events.push((Btn::Prev, Ev::Tap));
@@ -614,6 +672,19 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
             theme::bold(g.s(12.0)),
             Color32::from_white_alpha(210),
         );
+    }
+    if show_close || car.resizing.is_some() {
+        // Three short diagonal lines, as on a window's corner.
+        let hovered = ui.rect_contains_pointer(grip_rect) || car.resizing.is_some();
+        let colour = Color32::from_white_alpha(if hovered { 200 } else { 90 });
+        let corner = grip_rect.right_bottom() - vec2(g.s(9.0), g.s(9.0));
+        for step in 1..=3 {
+            let d = g.s(5.0) * step as f32;
+            painter.line_segment(
+                [corner - vec2(d, 0.0), corner - vec2(0.0, d)],
+                Stroke::new(g.s(1.6).max(1.0), colour),
+            );
+        }
     }
     if car.press.is_some() || ui.rect_contains_pointer(knob_rect) {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1738,6 +1809,18 @@ mod tests {
 #[cfg(test)]
 mod station_tests {
     use super::*;
+
+    #[test]
+    fn the_radio_resizes_in_proportion_and_within_limits() {
+        let size = window_size(1300.0);
+        assert_eq!(size.x, 1300.0);
+        assert!((size.y - 1300.0 * H / W).abs() < 1.0);
+        assert_eq!(window_size(10.0).x, MIN_WIDTH);
+        assert_eq!(window_size(99_999.0).x, MAX_WIDTH);
+        assert_eq!(window_size(f32::NAN).x, DEFAULT_WIDTH);
+        let old: crate::settings::Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.car_width, DEFAULT_WIDTH);
+    }
 
     #[test]
     fn six_stations_on_the_fm_band() {

@@ -24,7 +24,7 @@ Every change pushed to `main` is built by GitHub Actions (`.github/workflows/win
 
 ## Car radio mode 🚗
 
-Click the **car button** in the top bar and choose **Car radio**, or press **Ctrl+Shift+R** (Cmd+Shift+R on a Mac). ViceTune turns into a single-DIN car stereo in a window of its own, with no title bar or frame, just the radio on your desktop. Drag it by its body to move it. Press **Esc** or the ✕ that appears in its corner to go back.
+Click the **car button** in the top bar and choose **Car radio**, or press **Ctrl+Shift+R** (Cmd+Shift+R on a Mac). ViceTune turns into a single-DIN car stereo in a window of its own, with no title bar or frame, just the radio on your desktop. Drag it by its body to move it. Drag the **grip in its bottom-right corner** to make it bigger or smaller (it keeps its shape), or press **+** and **−**. It remembers its size. Press **Esc** or the ✕ that appears in its corner to go back.
 
 It behaves like the real thing. It says HELLO and SPOTIFY when it starts. The volume knob is an endless encoder that clicks a step at a time. The keys press in and their backlit legends flash. The dot-matrix display sits behind glass. Holding SRC says GOOD BYE and leaves a dim clock showing. Any key wakes the unit and resumes the music.
 

@@ -790,7 +790,7 @@ impl MiniWindow {
             // ViceTune's car radio: a borderless, see-through window of its
             // own, so nothing but the radio shows.
             return Some(Self {
-                size: vicetune::ui::car_radio::WINDOW_SIZE,
+                size: vicetune::ui::car_radio::window_size(app.settings.car_width),
                 geometry: Geometry {
                     position: app.car.geometry.position,
                     ..Geometry::default()

@@ -481,6 +481,8 @@ pub struct Settings {
     pub winamp_window: bool,
     /// ViceTune car radio: illumination colour (index into its colour list).
     pub car_color: u8,
+    /// ViceTune car radio: the window's width in points; the height follows.
+    pub car_width: f32,
     /// ViceTune car radio: dimmer level, 0 (bright) to 2 (darkest).
     pub car_dim: u8,
     /// ViceTune car radio: what buttons 1 to 6 recall, as playlists or albums.
@@ -648,6 +650,7 @@ impl Default for Settings {
             zoom: 1.0,
             winamp_window: false,
             car_color: 0,
+            car_width: crate::ui::car_radio::DEFAULT_WIDTH,
             car_dim: 0,
             car_presets: Vec::new(),
             winamp_show_taskbar: true,
