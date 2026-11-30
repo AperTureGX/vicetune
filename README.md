@@ -6,10 +6,13 @@ ViceTune is a fork of [Spotifast](https://github.com/crmne/spotifast) by Carmine
 
 ## Download (Windows)
 
-Go to **Releases → "ViceTune (latest build)"**, download `ViceTune-windows-x64.zip`, unzip it and run `ViceTune.exe`.
-Every change pushed to `main` is built automatically by GitHub Actions (`.github/workflows/windows.yml`).
+Go to **Releases** and open the newest **ViceTune 1.0.x**. Download `vicetune-v1.0.x-x86_64-pc-windows-msvc.zip`, unzip the folder somewhere you keep programs, and run `vicetune.exe`. Keep `vicetune-portable.txt` next to it: that file lets ViceTune update itself, and it also keeps ViceTune's settings in that folder.
 
 Windows may show "Windows protected your PC" the first time, because the app isn't code-signed. Click **More info → Run anyway**.
+
+### Updates
+
+Every change pushed to `main` is built by GitHub Actions (`.github/workflows/windows.yml`) and published as a new numbered release. ViceTune checks for new releases itself, downloads the update, checks it against the release's `checksums.txt`, and installs it. You never have to download it again. **Settings → Updates** has the switch for automatic updates and a **Check for updates** button.
 
 ## First start (once)
 

@@ -32,43 +32,36 @@ use std::sync::Mutex;
 /// The version this build is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Self-update stays off in ViceTune (see `updater`).
-const VICETUNE_SELF_UPDATE_OFF: bool = true;
-
 /// Where the release files are.
-const DOWNLOADS: &str = "https://github.com/crmne/spotifast/releases/download";
+const DOWNLOADS: &str = "https://github.com/AperTureGX/vicetune/releases/download";
 
 type UpdaterCache = Mutex<Option<(crate::settings::ProxyConfig, Updater)>>;
 static UPDATER: UpdaterCache = Mutex::new(None);
 
 pub const CONFIG: UpdateConfig = UpdateConfig {
     macos: MacConfig {
-        bundle_ids: &["rocks.spotifast.ViceTune"],
+        bundle_ids: &["com.aperturegx.ViceTune"],
         executable_names: &["ViceTune"],
         legacy_bundle_names: &[],
     },
-    // Releases publish an Ed25519 signature for checksums.txt. Require it
-    // before downloading an update, using the release workflow's public key.
-    publisher_key: Some(include_str!("../assets/update-public-key.hex")),
+    // ViceTune's releases come from its own GitHub repository, whose
+    // checksums.txt is trusted as GitHub serves it over HTTPS (Spotifast's
+    // signing key is not ViceTune's). Each download is checked against it.
+    publisher_key: None,
     // Releases build their AppImages before publishing, so the signed
     // checksums.txt lists them (#737): an AppImage replaces itself with the
     // next one.
     appimage: true,
     ..UpdateConfig::new(
-        "crmne/spotifast",
+        "AperTureGX/vicetune",
         "ViceTune",
-        "spotifast",
+        "vicetune",
         env!("CARGO_PKG_VERSION"),
     )
 };
 
 /// An updater on ViceTune's HTTP client, through the configured proxy.
 pub fn updater(proxy: &crate::settings::ProxyConfig) -> anyhow::Result<Updater> {
-    // ViceTune is a fork: never install Spotifast's releases over it. New
-    // ViceTune versions come from https://github.com/AperTureGX/vicetune/releases.
-    if VICETUNE_SELF_UPDATE_OFF {
-        anyhow::bail!("ViceTune does not update itself; get new versions from github.com/AperTureGX/vicetune/releases");
-    }
     cached_updater(&UPDATER, proxy, || {
         let builder = crate::http::blocking_builder(proxy).map_err(anyhow::Error::msg)?;
         Ok(Updater::new(CONFIG, ReqwestTransport::new(builder)?))
