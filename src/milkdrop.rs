@@ -31,7 +31,9 @@ pub mod host;
 /// The child's mode with no window, drawing frames for a pane.
 #[cfg(feature = "milkdrop")]
 mod offscreen;
-/// Fading text over the picture: the keys, the playing song.
+/// Fading text over the picture: the keys, the playing song. OpenGL, so
+/// not on iPhone, which has no MilkDrop.
+#[cfg(not(target_os = "ios"))]
 pub mod overlay;
 /// The app's side of a pane's picture: the stream of frames and its child.
 #[cfg(feature = "milkdrop")]
