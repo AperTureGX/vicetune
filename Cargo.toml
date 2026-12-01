@@ -442,7 +442,6 @@ fastframe-i18n = { path = "vendor/fastframe/crates/fastframe-i18n" }
 fastframe-icons = { path = "vendor/fastframe/crates/fastframe-icons" }
 fastframe-instance = { path = "vendor/fastframe/crates/fastframe-instance" }
 fastframe-log = { path = "vendor/fastframe/crates/fastframe-log" }
-fastframe-notifications = { path = "vendor/fastframe/crates/fastframe-notifications" }
 fastframe-now-playing = { path = "vendor/fastframe/crates/fastframe-now-playing" }
 fastframe-power = { path = "vendor/fastframe/crates/fastframe-power" }
 fastframe-scroll = { path = "vendor/fastframe/crates/fastframe-scroll" }

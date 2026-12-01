@@ -8718,7 +8718,3 @@ dependencies = [
  "syn 3.0.4",
  "winnow",
 ]
-
-[[patch.unused]]
-name = "fastframe-notifications"
-version = "0.17.2"
