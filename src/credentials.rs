@@ -2433,3 +2433,31 @@ mod tests {
         }
     }
 }
+
+/// Seals a small secret of ViceTune's own (the AI DJ's API key) to this
+/// user: with DPAPI on Windows, so the file opens only for this Windows
+/// user; elsewhere it is kept as is, in a file only this user can read.
+pub fn seal_local(secret: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
+    #[cfg(windows)]
+    {
+        Dpapi.seal(secret, context)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = context;
+        Ok(secret.to_vec())
+    }
+}
+
+/// Opens what [`seal_local`] sealed.
+pub fn open_local(sealed: &[u8], context: &[u8]) -> Result<Vec<u8>, Error> {
+    #[cfg(windows)]
+    {
+        Dpapi.open(sealed, context)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = context;
+        Ok(sealed.to_vec())
+    }
+}

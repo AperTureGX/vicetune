@@ -105,18 +105,23 @@ impl OnAir {
         }
     }
 
-    /// A new song: says the station's name over every third change.
-    pub fn track_changed(&mut self, uri: &str) {
+    /// A new song: the DJ talks over every `every`th change (none for 0).
+    pub fn track_changed(&mut self, uri: &str, every: u32) {
         if self.track.as_deref() == Some(uri) {
             return;
         }
         if self.track.is_some() {
             self.changes += 1;
-            if self.changes % 3 == 0 {
-                self.ident_at = Some(Instant::now() + Duration::from_millis(1200));
+            if every > 0 && self.changes % every == 0 {
+                self.ident_at = Some(Instant::now() + Duration::from_millis(900));
             }
         }
         self.track = Some(uri.to_owned());
+    }
+
+    /// Whether the DJ will talk at the next song change.
+    pub fn talks_next(&self, every: u32) -> bool {
+        every > 0 && (self.changes + 1) % every == 0
     }
 }
 
@@ -328,8 +333,17 @@ pub fn play_ident(station: usize, night: bool, variant: u32) -> bool {
     true
 }
 
-/// Mono samples and their rate from a 16-bit PCM WAV file.
+/// Mono samples and their own rate from a 16-bit PCM WAV file.
+pub fn read_wav_any(bytes: &[u8]) -> Option<(Vec<f32>, u32)> {
+    read_wav_at(bytes, None)
+}
+
+/// Mono samples from a 16-bit PCM WAV file, at 22.05 kHz.
 fn read_wav(bytes: &[u8]) -> Option<(Vec<f32>, u32)> {
+    read_wav_at(bytes, Some(22_050))
+}
+
+fn read_wav_at(bytes: &[u8], target: Option<u32>) -> Option<(Vec<f32>, u32)> {
     if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return None;
     }
@@ -353,7 +367,10 @@ fn read_wav(bytes: &[u8]) -> Option<(Vec<f32>, u32)> {
                 .chunks_exact(2 * channels as usize)
                 .map(|frame| i16::from_le_bytes([frame[0], frame[1]]) as f32 / 32768.0)
                 .collect();
-            return Some((resample(&samples, rate, 22_050), 22_050));
+            return Some(match target {
+                Some(target) => (resample(&samples, rate, target), target),
+                None => (samples, rate),
+            });
         }
         at += 8 + size + (size & 1);
     }
@@ -361,7 +378,7 @@ fn read_wav(bytes: &[u8]) -> Option<(Vec<f32>, u32)> {
 }
 
 /// Linear resampling of mono samples, enough for a voice.
-fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
+pub fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
     if from == to || samples.is_empty() {
         return samples.to_vec();
     }
@@ -525,9 +542,9 @@ mod tests {
     fn every_third_song_gets_an_ident() {
         let mut on_air = OnAir::new(0, None);
         on_air.ident_at = None;
-        on_air.track_changed("a");
+        on_air.track_changed("a", 3);
         for (song, due) in [("b", false), ("c", false), ("d", true)] {
-            on_air.track_changed(song);
+            on_air.track_changed(song, 3);
             assert_eq!(on_air.ident_at.take().is_some(), due, "{song}");
         }
     }

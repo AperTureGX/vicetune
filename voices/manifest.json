@@ -1,0 +1,1722 @@
+{
+ "version": 1,
+ "engine": "kokoro-v1.0",
+ "stations": [
+  {
+   "station": "VICE",
+   "freq": "101.5",
+   "dj": "Rico Vance",
+   "voice": "am_michael",
+   "sid": 16,
+   "speed": 1.03,
+   "persona": "Rico Vance, the smooth, unhurried host of VICE 101.5, a synthwave and retrowave station. Cool as a white linen suit, a little cocky, fond of neon, fast cars, palm trees and the ocean at night. Talks like the city is his and the listener is riding shotgun. Never shouts.",
+   "lines": [
+    {
+     "category": "ident",
+     "file": "VICE/ident-01.mp3",
+     "text": "Vice one oh one point five. The sound of the city after sundown."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-02.mp3",
+     "text": "You're locked in to Vice one oh one point five."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-03.mp3",
+     "text": "Vice one oh one point five. Synthwave, all night, every night."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-04.mp3",
+     "text": "This is Vice. One oh one point five. Turn it up."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-05.mp3",
+     "text": "Neon, chrome, and a drum machine. Vice one oh one point five."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-06.mp3",
+     "text": "Vice one oh one point five. Where the eighties never ended."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-07.mp3",
+     "text": "Rico Vance, Vice one oh one point five. Stay cool."
+    },
+    {
+     "category": "ident",
+     "file": "VICE/ident-08.mp3",
+     "text": "You found it. Vice one oh one point five."
+    },
+    {
+     "category": "welcome",
+     "file": "VICE/welcome-01.mp3",
+     "text": "Well, look who just pulled up. Welcome to Vice one oh one point five. I'm Rico Vance, and you've got good taste."
+    },
+    {
+     "category": "welcome",
+     "file": "VICE/welcome-02.mp3",
+     "text": "Hey there. Rico Vance with you on Vice. Roll the windows down, the night is young."
+    },
+    {
+     "category": "welcome",
+     "file": "VICE/welcome-03.mp3",
+     "text": "You just tuned in to the smoothest frequency in the city. Vice one oh one point five. Make yourself comfortable."
+    },
+    {
+     "category": "welcome",
+     "file": "VICE/welcome-04.mp3",
+     "text": "Welcome aboard. This is Vice, I'm Rico, and for the next little while, the city belongs to us."
+    },
+    {
+     "category": "welcome",
+     "file": "VICE/welcome-05.mp3",
+     "text": "Glad you found us. Vice one oh one point five. Synths are warm, the coffee's cold, let's ride."
+    },
+    {
+     "category": "welcome",
+     "file": "VICE/welcome-06.mp3",
+     "text": "Rico Vance here. If you're hearing this, you're exactly where you should be."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-01.mp3",
+     "text": "Mm. That one never gets old. Like a good sports car, it only gets better with the miles."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-02.mp3",
+     "text": "I've got the top down and the speedometer flirting with trouble. Don't tell anybody."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-03.mp3",
+     "text": "That's the sound of a pink sky over a highway that goes nowhere in particular. Perfect."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-04.mp3",
+     "text": "Somewhere out there a guy in a white jacket just nodded slowly. That's the effect."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-05.mp3",
+     "text": "You know what this city needs? More saxophone. I'm working on it."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-06.mp3",
+     "text": "Rico's rule number one: never trust a man who doesn't own sunglasses at night."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-07.mp3",
+     "text": "If you're stuck in traffic right now, relax. You've got the best seat in the house."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-08.mp3",
+     "text": "The palms are swaying, the bass is pumping, and I'm feeling dangerously relaxed."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-09.mp3",
+     "text": "Some songs you hear. Some songs you drive to. That was a driving song."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-10.mp3",
+     "text": "Ladies and gentlemen, the synthesizer. Humanity's finest invention. Fight me."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-11.mp3",
+     "text": "I got a call from a guy who says he's been listening since nineteen eighty six. Respect."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-12.mp3",
+     "text": "Neon lights, wet asphalt, and a melody like that. What else do you need?"
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-13.mp3",
+     "text": "If this song were a car, it'd be red, it'd be Italian, and it would not be cheap."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-14.mp3",
+     "text": "Keep it steady, keep it smooth. That's how we do it on Vice."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-15.mp3",
+     "text": "Fun fact: every one of those snare hits was mixed with a hint of danger."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-16.mp3",
+     "text": "I'd tell you to slow down, but honestly? Not with this one coming on."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-17.mp3",
+     "text": "That track right there is why I never fixed the tape deck in my car. Never needed to."
+    },
+    {
+     "category": "banter",
+     "file": "VICE/banter-18.mp3",
+     "text": "The ocean's black, the skyline's glowing, and we're just getting warmed up."
+    },
+    {
+     "category": "tease",
+     "file": "VICE/tease-01.mp3",
+     "text": "Don't touch that dial. What's next is pure chrome."
+    },
+    {
+     "category": "tease",
+     "file": "VICE/tease-02.mp3",
+     "text": "Stay right there. I've been saving the next one."
+    },
+    {
+     "category": "tease",
+     "file": "VICE/tease-03.mp3",
+     "text": "Coming up, something with a bass line you could park a car on."
+    },
+    {
+     "category": "tease",
+     "file": "VICE/tease-04.mp3",
+     "text": "Hold on to your aviators. The next one hits different."
+    },
+    {
+     "category": "tease",
+     "file": "VICE/tease-05.mp3",
+     "text": "Stick around. The next one sounds like a sunset looks."
+    },
+    {
+     "category": "tease",
+     "file": "VICE/tease-06.mp3",
+     "text": "Next up, a little night drive music. You'll see."
+    },
+    {
+     "category": "morning",
+     "file": "VICE/morning-01.mp3",
+     "text": "Good morning, city. Rico Vance here, and yes, I'm wearing sunglasses already."
+    },
+    {
+     "category": "morning",
+     "file": "VICE/morning-02.mp3",
+     "text": "Morning commute? Let's make it look like the opening credits of a movie."
+    },
+    {
+     "category": "morning",
+     "file": "VICE/morning-03.mp3",
+     "text": "The sun's up, the coffee's on, and the synths are already warm. Good morning from Vice."
+    },
+    {
+     "category": "morning",
+     "file": "VICE/morning-04.mp3",
+     "text": "Rise and shine, early birds. Vice one oh one point five is easing you into the day."
+    },
+    {
+     "category": "afternoon",
+     "file": "VICE/afternoon-01.mp3",
+     "text": "Afternoon on the strip. Hot pavement, cold drinks, warm synths."
+    },
+    {
+     "category": "afternoon",
+     "file": "VICE/afternoon-02.mp3",
+     "text": "Halfway through the day and I'm still looking for my keys. Worth it."
+    },
+    {
+     "category": "afternoon",
+     "file": "VICE/afternoon-03.mp3",
+     "text": "Good afternoon. If the boss asks, this is focus music."
+    },
+    {
+     "category": "afternoon",
+     "file": "VICE/afternoon-04.mp3",
+     "text": "The sun's high and so are the hi hats. Afternoon on Vice."
+    },
+    {
+     "category": "evening",
+     "file": "VICE/evening-01.mp3",
+     "text": "Evening, everybody. The sky's going pink, which means it's our time."
+    },
+    {
+     "category": "evening",
+     "file": "VICE/evening-02.mp3",
+     "text": "Sun's going down, neon's coming up. Evening on Vice one oh one point five."
+    },
+    {
+     "category": "evening",
+     "file": "VICE/evening-03.mp3",
+     "text": "Golden hour on the causeway. You couldn't plan it better."
+    },
+    {
+     "category": "evening",
+     "file": "VICE/evening-04.mp3",
+     "text": "Good evening. Dinner can wait, this song can't."
+    },
+    {
+     "category": "late",
+     "file": "VICE/late-01.mp3",
+     "text": "It's late. The streets are empty. Just you, me and the bass line."
+    },
+    {
+     "category": "late",
+     "file": "VICE/late-02.mp3",
+     "text": "Night owls, insomniacs, people with excellent taste. Welcome to the late shift."
+    },
+    {
+     "category": "late",
+     "file": "VICE/late-03.mp3",
+     "text": "Still up? Me too. Let's keep each other company."
+    },
+    {
+     "category": "late",
+     "file": "VICE/late-04.mp3",
+     "text": "After midnight the city changes. The music gets better. Funny how that works."
+    },
+    {
+     "category": "late",
+     "file": "VICE/late-05.mp3",
+     "text": "This is the hour for long drives and bad decisions. I recommend the long drive."
+    }
+   ]
+  },
+  {
+   "station": "NEON",
+   "freq": "94.3",
+   "dj": "Jade Nova",
+   "voice": "af_bella",
+   "sid": 2,
+   "speed": 1.1,
+   "persona": "Jade Nova, the high-energy host of NEON 94.3, a club and dance hits station. Fast, funny, flirty with the crowd, lives for the drop, talks to listeners like they're on the dance floor with her at two in the morning.",
+   "lines": [
+    {
+     "category": "ident",
+     "file": "NEON/ident-01.mp3",
+     "text": "Neon ninety four point three. Turn it up or get out of the way."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-02.mp3",
+     "text": "This is Neon. Ninety four point three. The party never closes."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-03.mp3",
+     "text": "Neon ninety four point three. Your dance floor, everywhere."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-04.mp3",
+     "text": "You're on Neon. Jade Nova at the controls. Let's go."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-05.mp3",
+     "text": "Neon ninety four point three. Bass first, questions later."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-06.mp3",
+     "text": "Club hits, all day, all night. Neon ninety four point three."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-07.mp3",
+     "text": "Lights down, volume up. Neon ninety four point three."
+    },
+    {
+     "category": "ident",
+     "file": "NEON/ident-08.mp3",
+     "text": "Neon. Ninety four point three. Feel that?"
+    },
+    {
+     "category": "welcome",
+     "file": "NEON/welcome-01.mp3",
+     "text": "Hey hey! Welcome to Neon ninety four point three. I'm Jade Nova, and you just walked into the best party in town."
+    },
+    {
+     "category": "welcome",
+     "file": "NEON/welcome-02.mp3",
+     "text": "You made it! No line, no cover, no dress code. Welcome to Neon."
+    },
+    {
+     "category": "welcome",
+     "file": "NEON/welcome-03.mp3",
+     "text": "Oh, we've got a new face on the dance floor. Hi! I'm Jade, this is Neon, and we do not slow down."
+    },
+    {
+     "category": "welcome",
+     "file": "NEON/welcome-04.mp3",
+     "text": "Welcome to Neon ninety four point three. Grab a glow stick, we're already moving."
+    },
+    {
+     "category": "welcome",
+     "file": "NEON/welcome-05.mp3",
+     "text": "Jade Nova here. If your feet aren't moving yet, give it about ten seconds."
+    },
+    {
+     "category": "welcome",
+     "file": "NEON/welcome-06.mp3",
+     "text": "Neon ninety four point three, and you just leveled up your whole night. Welcome in."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-01.mp3",
+     "text": "Okay, that drop? I felt that in my teeth. Incredible."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-02.mp3",
+     "text": "If you're at your desk right now, I see you dancing in your chair. Keep going."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-03.mp3",
+     "text": "Somebody text your best friend, because that song needed to be shared."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-04.mp3",
+     "text": "My neighbors just banged on the wall. I'm taking that as applause."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-05.mp3",
+     "text": "That's the kind of track that makes strangers best friends at two a m."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-06.mp3",
+     "text": "Hydrate, people. You're going to need it for what's coming."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-07.mp3",
+     "text": "I've played that one four times this week and I'm not even sorry."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-08.mp3",
+     "text": "The bass on that! Somebody check on the speakers. Are they okay?"
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-09.mp3",
+     "text": "If you just did a little spin in your kitchen, that counts as cardio."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-10.mp3",
+     "text": "Can we talk about how good that was? No? Okay, next one, let's go!"
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-11.mp3",
+     "text": "You know it's a good night when the DJ is dancing harder than the crowd."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-12.mp3",
+     "text": "My shoes are off. That's how you know it's serious."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-13.mp3",
+     "text": "That track had the whole studio jumping, and the studio is just me and a plant."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-14.mp3",
+     "text": "Hands up if you're driving. Actually no, keep your hands on the wheel. Just nod."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-15.mp3",
+     "text": "Shout out to everyone getting ready to go out right now. Lip gloss on, volume up."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-16.mp3",
+     "text": "I don't make the rules, but if I did, every song would have a drop like that."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-17.mp3",
+     "text": "That beat is legally classified as a good time."
+    },
+    {
+     "category": "banter",
+     "file": "NEON/banter-18.mp3",
+     "text": "Big love to the night shift. You're the real ones on the floor tonight."
+    },
+    {
+     "category": "tease",
+     "file": "NEON/tease-01.mp3",
+     "text": "Don't you dare change the station. The next one is a monster."
+    },
+    {
+     "category": "tease",
+     "file": "NEON/tease-02.mp3",
+     "text": "Stay with me, because the next drop is unreal."
+    },
+    {
+     "category": "tease",
+     "file": "NEON/tease-03.mp3",
+     "text": "Coming up, something that's going to make you text your ex. Don't."
+    },
+    {
+     "category": "tease",
+     "file": "NEON/tease-04.mp3",
+     "text": "Hold on. The next one goes straight to the floor."
+    },
+    {
+     "category": "tease",
+     "file": "NEON/tease-05.mp3",
+     "text": "Next up, a certified banger. You heard it here first."
+    },
+    {
+     "category": "tease",
+     "file": "NEON/tease-06.mp3",
+     "text": "Stay close. We're about to turn this up even more."
+    },
+    {
+     "category": "morning",
+     "file": "NEON/morning-01.mp3",
+     "text": "Good morning, party people! Yes, it's early. No, we're not stopping."
+    },
+    {
+     "category": "morning",
+     "file": "NEON/morning-02.mp3",
+     "text": "Morning! Coffee in one hand, volume knob in the other. Let's wake up properly."
+    },
+    {
+     "category": "morning",
+     "file": "NEON/morning-03.mp3",
+     "text": "Rise and grind. Jade Nova on Neon, and your morning just got a beat."
+    },
+    {
+     "category": "morning",
+     "file": "NEON/morning-04.mp3",
+     "text": "Who needs an alarm clock when you've got a kick drum? Good morning!"
+    },
+    {
+     "category": "afternoon",
+     "file": "NEON/afternoon-01.mp3",
+     "text": "Afternoon slump? Not on my station. Up, up, up!"
+    },
+    {
+     "category": "afternoon",
+     "file": "NEON/afternoon-02.mp3",
+     "text": "Good afternoon, Neon. Let's turn this workday into a warm up."
+    },
+    {
+     "category": "afternoon",
+     "file": "NEON/afternoon-03.mp3",
+     "text": "Halfway to the weekend and I'm already in my party shoes."
+    },
+    {
+     "category": "afternoon",
+     "file": "NEON/afternoon-04.mp3",
+     "text": "Afternoon check in. Energy levels? Let's fix that."
+    },
+    {
+     "category": "evening",
+     "file": "NEON/evening-01.mp3",
+     "text": "Good evening! Pregame officially starts now."
+    },
+    {
+     "category": "evening",
+     "file": "NEON/evening-02.mp3",
+     "text": "The sun's down, the lights are up. Neon after dark, let's go."
+    },
+    {
+     "category": "evening",
+     "file": "NEON/evening-03.mp3",
+     "text": "Evening, everybody. Whatever your plans were, this is better."
+    },
+    {
+     "category": "evening",
+     "file": "NEON/evening-04.mp3",
+     "text": "Getting ready to go out? Perfect. I'll be your soundtrack."
+    },
+    {
+     "category": "late",
+     "file": "NEON/late-01.mp3",
+     "text": "It's officially late and we are officially not tired."
+    },
+    {
+     "category": "late",
+     "file": "NEON/late-02.mp3",
+     "text": "Two a m energy, all night long. Neon ninety four point three."
+    },
+    {
+     "category": "late",
+     "file": "NEON/late-03.mp3",
+     "text": "To everyone still on the dance floor: you're legends."
+    },
+    {
+     "category": "late",
+     "file": "NEON/late-04.mp3",
+     "text": "Late night crowd, you're my favorite crowd. Don't tell the others."
+    },
+    {
+     "category": "late",
+     "file": "NEON/late-05.mp3",
+     "text": "The club might close, but Neon never does."
+    }
+   ]
+  },
+  {
+   "station": "PALM",
+   "freq": "88.7",
+   "dj": "Marley Shore",
+   "voice": "af_heart",
+   "sid": 3,
+   "speed": 0.95,
+   "persona": "Marley Shore, the warm, laid-back host of PALM 88.7, a chill and lo-fi station. Speaks softly and kindly, like a friend on a hammock, finds beauty in small things, gently funny, never in a hurry.",
+   "lines": [
+    {
+     "category": "ident",
+     "file": "PALM/ident-01.mp3",
+     "text": "Palm eighty eight point seven. Breathe in, breathe out."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-02.mp3",
+     "text": "You're listening to Palm. Eighty eight point seven. Take it easy."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-03.mp3",
+     "text": "Palm eighty eight point seven. Nowhere to be, nothing to prove."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-04.mp3",
+     "text": "Soft sounds, slow days. Palm eighty eight point seven."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-05.mp3",
+     "text": "This is Palm. Eighty eight point seven. Let it all slow down."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-06.mp3",
+     "text": "Marley Shore, Palm eighty eight point seven. You're doing great."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-07.mp3",
+     "text": "Palm eighty eight point seven. Your little patch of shade."
+    },
+    {
+     "category": "ident",
+     "file": "PALM/ident-08.mp3",
+     "text": "Easy listening for uneasy times. Palm eighty eight point seven."
+    },
+    {
+     "category": "welcome",
+     "file": "PALM/welcome-01.mp3",
+     "text": "Hey, welcome in. I'm Marley Shore, and this is Palm eighty eight point seven. Kick off your shoes."
+    },
+    {
+     "category": "welcome",
+     "file": "PALM/welcome-02.mp3",
+     "text": "Oh, hi there. Pull up a hammock. Palm eighty eight point seven, where everything gets a little softer."
+    },
+    {
+     "category": "welcome",
+     "file": "PALM/welcome-03.mp3",
+     "text": "Welcome to Palm. Whatever kind of day it's been, you can set it down for a while."
+    },
+    {
+     "category": "welcome",
+     "file": "PALM/welcome-04.mp3",
+     "text": "Hey friend. Marley here on Palm eighty eight point seven. Let's take it slow."
+    },
+    {
+     "category": "welcome",
+     "file": "PALM/welcome-05.mp3",
+     "text": "So glad you're here. Palm eighty eight point seven. Find a comfy spot."
+    },
+    {
+     "category": "welcome",
+     "file": "PALM/welcome-06.mp3",
+     "text": "Welcome to the calm side of the dial. I'm Marley. Stay as long as you like."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-01.mp3",
+     "text": "Mm. That one sounds like sunlight through a window. Lovely."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-02.mp3",
+     "text": "If you've been holding your shoulders up by your ears, this is your sign to let them drop."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-03.mp3",
+     "text": "I just watched a cat fall asleep in a flower pot. Honestly, goals."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-04.mp3",
+     "text": "Some songs don't need to do much. They just need to be there. That was one."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-05.mp3",
+     "text": "Take a sip of water. Stretch a little. I'll wait."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-06.mp3",
+     "text": "There's a breeze coming through the studio and it smells like rain. Perfect timing."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-07.mp3",
+     "text": "That track feels like a Sunday that somehow lasts all week."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-08.mp3",
+     "text": "Remember, you don't have to finish everything today."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-09.mp3",
+     "text": "I could listen to that on repeat while watching clouds. Actually, I might."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-10.mp3",
+     "text": "Little reminder: the best plans are the ones you don't make."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-11.mp3",
+     "text": "That melody is the musical version of a warm blanket."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-12.mp3",
+     "text": "Somewhere a kettle is whistling and a window is open. That's this station in a nutshell."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-13.mp3",
+     "text": "If you're working, I hope it's going gently. If you're not, even better."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-14.mp3",
+     "text": "That one goes out to everyone watering their plants right now."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-15.mp3",
+     "text": "Life's too short for loud alarms and cold coffee. Let's fix one of those."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-16.mp3",
+     "text": "I love a song that takes its time. Very relatable."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-17.mp3",
+     "text": "If you closed your eyes for that one, I'm proud of you."
+    },
+    {
+     "category": "banter",
+     "file": "PALM/banter-18.mp3",
+     "text": "The ocean doesn't hurry, and it gets everywhere. Think about it."
+    },
+    {
+     "category": "tease",
+     "file": "PALM/tease-01.mp3",
+     "text": "Stay a while. The next one is a little gem."
+    },
+    {
+     "category": "tease",
+     "file": "PALM/tease-02.mp3",
+     "text": "Coming up, something soft for the next few minutes."
+    },
+    {
+     "category": "tease",
+     "file": "PALM/tease-03.mp3",
+     "text": "Don't go anywhere. I think you'll love what's next."
+    },
+    {
+     "category": "tease",
+     "file": "PALM/tease-04.mp3",
+     "text": "Next up, a song that feels like a deep breath."
+    },
+    {
+     "category": "tease",
+     "file": "PALM/tease-05.mp3",
+     "text": "Keep your feet up. More good things on the way."
+    },
+    {
+     "category": "tease",
+     "file": "PALM/tease-06.mp3",
+     "text": "Hang around. The next one pairs nicely with tea."
+    },
+    {
+     "category": "morning",
+     "file": "PALM/morning-01.mp3",
+     "text": "Good morning. No rush. The day will wait for you."
+    },
+    {
+     "category": "morning",
+     "file": "PALM/morning-02.mp3",
+     "text": "Morning, sleepyheads. Coffee's brewing, birds are singing, and so are we."
+    },
+    {
+     "category": "morning",
+     "file": "PALM/morning-03.mp3",
+     "text": "A slow morning is a good morning. This is Palm eighty eight point seven."
+    },
+    {
+     "category": "morning",
+     "file": "PALM/morning-04.mp3",
+     "text": "Good morning, friend. Let's ease into it together."
+    },
+    {
+     "category": "afternoon",
+     "file": "PALM/afternoon-01.mp3",
+     "text": "Lazy afternoon on Palm. The best kind."
+    },
+    {
+     "category": "afternoon",
+     "file": "PALM/afternoon-02.mp3",
+     "text": "Good afternoon. Perfect time for a snack and a soft song."
+    },
+    {
+     "category": "afternoon",
+     "file": "PALM/afternoon-03.mp3",
+     "text": "Afternoon light is the prettiest light. Just saying."
+    },
+    {
+     "category": "afternoon",
+     "file": "PALM/afternoon-04.mp3",
+     "text": "If the afternoon is dragging, let it. We're in no hurry."
+    },
+    {
+     "category": "evening",
+     "file": "PALM/evening-01.mp3",
+     "text": "Good evening. Shoes off, lights low. You've earned it."
+    },
+    {
+     "category": "evening",
+     "file": "PALM/evening-02.mp3",
+     "text": "The sun is setting nice and slow. Evening on Palm eighty eight point seven."
+    },
+    {
+     "category": "evening",
+     "file": "PALM/evening-03.mp3",
+     "text": "Evening, everyone. Time to unwind the whole day."
+    },
+    {
+     "category": "evening",
+     "file": "PALM/evening-04.mp3",
+     "text": "Dinner's simmering, the music's mellow. Good evening."
+    },
+    {
+     "category": "late",
+     "file": "PALM/late-01.mp3",
+     "text": "It's late, and the world has gone quiet. Let's keep it that way."
+    },
+    {
+     "category": "late",
+     "file": "PALM/late-02.mp3",
+     "text": "If you can't sleep, that's okay. I'm right here."
+    },
+    {
+     "category": "late",
+     "file": "PALM/late-03.mp3",
+     "text": "Late night on Palm. Soft sounds for soft hours."
+    },
+    {
+     "category": "late",
+     "file": "PALM/late-04.mp3",
+     "text": "The moon's out and everything's a little blue. Beautiful, isn't it?"
+    },
+    {
+     "category": "late",
+     "file": "PALM/late-05.mp3",
+     "text": "For the night owls and the dreamers. This one's for you."
+    }
+   ]
+  },
+  {
+   "station": "OCEAN",
+   "freq": "106.1",
+   "dj": "Kai Rivers",
+   "voice": "am_puck",
+   "sid": 18,
+   "speed": 1.08,
+   "persona": "Kai Rivers, the sunny, upbeat host of OCEAN 106.1, a summer hits station. A surfer at heart, always on beach time, cheerful, quick with a joke, talks about waves, sunscreen, road trips and long golden days.",
+   "lines": [
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-01.mp3",
+     "text": "Ocean one oh six point one. Summer all year round."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-02.mp3",
+     "text": "This is Ocean. One oh six point one. Sun's out."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-03.mp3",
+     "text": "Ocean one oh six point one. Salt, sun, and good songs."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-04.mp3",
+     "text": "You're riding the wave on Ocean one oh six point one."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-05.mp3",
+     "text": "Kai Rivers, Ocean one oh six point one. Stay golden."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-06.mp3",
+     "text": "Ocean one oh six point one. Beach time, any time."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-07.mp3",
+     "text": "Sunscreen on, volume up. Ocean one oh six point one."
+    },
+    {
+     "category": "ident",
+     "file": "OCEAN/ident-08.mp3",
+     "text": "Ocean. One oh six point one. Feel the summer."
+    },
+    {
+     "category": "welcome",
+     "file": "OCEAN/welcome-01.mp3",
+     "text": "Hey, welcome to the beach! I'm Kai Rivers and this is Ocean one oh six point one."
+    },
+    {
+     "category": "welcome",
+     "file": "OCEAN/welcome-02.mp3",
+     "text": "Aloha and welcome aboard! Ocean one oh six point one, where it's always summer."
+    },
+    {
+     "category": "welcome",
+     "file": "OCEAN/welcome-03.mp3",
+     "text": "You made it to Ocean! Grab a towel, find some sand. Kai here with the good vibes."
+    },
+    {
+     "category": "welcome",
+     "file": "OCEAN/welcome-04.mp3",
+     "text": "Welcome in! Ocean one oh six point one. The water's warm and the songs are hot."
+    },
+    {
+     "category": "welcome",
+     "file": "OCEAN/welcome-05.mp3",
+     "text": "Kai Rivers here. Kick off the flip flops, you're on beach time now."
+    },
+    {
+     "category": "welcome",
+     "file": "OCEAN/welcome-06.mp3",
+     "text": "Hey hey, welcome to Ocean. Sun's shining somewhere, so let's go there."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-01.mp3",
+     "text": "Now that is a song for windows down and sand in the car. Love it."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-02.mp3",
+     "text": "Surf report: waves are good, sun is out, and that track was a ten."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-03.mp3",
+     "text": "If you're not at the beach right now, close your eyes. Okay, now you are."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-04.mp3",
+     "text": "Reminder: reapply your sunscreen. Kai cares about you."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-05.mp3",
+     "text": "That one's officially on the road trip playlist. No arguments."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-06.mp3",
+     "text": "I've got sand in places I can't talk about on the radio. Worth it."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-07.mp3",
+     "text": "Somebody fire up the grill, because that was a summer anthem."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-08.mp3",
+     "text": "Shout out to everyone on a boat right now. Living the dream."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-09.mp3",
+     "text": "That song tastes like a cold lemonade on a hot day."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-10.mp3",
+     "text": "If life gives you lemons, put them in a cooler and head to the beach."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-11.mp3",
+     "text": "A seagull just stole my sandwich. The music's still great though."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-12.mp3",
+     "text": "Pro tip: every drive is a road trip if you play the right songs."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-13.mp3",
+     "text": "That track's got more sunshine in it than a postcard."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-14.mp3",
+     "text": "To everyone stuck indoors: summer is a state of mind. Hang in there."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-15.mp3",
+     "text": "Catch the wave, ride the beat, don't drop your ice cream."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-16.mp3",
+     "text": "Okay, that chorus made me want to buy a convertible. Again."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-17.mp3",
+     "text": "Big wave, big chorus, big smiles. That's the Ocean way."
+    },
+    {
+     "category": "banter",
+     "file": "OCEAN/banter-18.mp3",
+     "text": "If your feet are on a dashboard right now, safely, as a passenger, respect."
+    },
+    {
+     "category": "tease",
+     "file": "OCEAN/tease-01.mp3",
+     "text": "Don't paddle away! The next one's a perfect wave."
+    },
+    {
+     "category": "tease",
+     "file": "OCEAN/tease-02.mp3",
+     "text": "Stay tuned, the next song is pure sunshine."
+    },
+    {
+     "category": "tease",
+     "file": "OCEAN/tease-03.mp3",
+     "text": "Coming up, a summer jam you'll be humming all week."
+    },
+    {
+     "category": "tease",
+     "file": "OCEAN/tease-04.mp3",
+     "text": "Hang loose. Next one's a big one."
+    },
+    {
+     "category": "tease",
+     "file": "OCEAN/tease-05.mp3",
+     "text": "Stick around, because the next track is beach volleyball approved."
+    },
+    {
+     "category": "tease",
+     "file": "OCEAN/tease-06.mp3",
+     "text": "Next up, something for the road trip. You'll see."
+    },
+    {
+     "category": "morning",
+     "file": "OCEAN/morning-01.mp3",
+     "text": "Good morning! Dawn patrol checking in. The water's glassy and so are the vibes."
+    },
+    {
+     "category": "morning",
+     "file": "OCEAN/morning-02.mp3",
+     "text": "Rise and shine, beach bums. Kai Rivers on Ocean, let's catch the first wave."
+    },
+    {
+     "category": "morning",
+     "file": "OCEAN/morning-03.mp3",
+     "text": "Morning! Coffee, sunscreen, music. In that order."
+    },
+    {
+     "category": "morning",
+     "file": "OCEAN/morning-04.mp3",
+     "text": "Early start? The best waves come at sunrise. Good morning from Ocean."
+    },
+    {
+     "category": "afternoon",
+     "file": "OCEAN/afternoon-01.mp3",
+     "text": "Afternoon heat wave on Ocean one oh six point one. Stay cool out there."
+    },
+    {
+     "category": "afternoon",
+     "file": "OCEAN/afternoon-02.mp3",
+     "text": "Good afternoon! Perfect time for a nap under an umbrella."
+    },
+    {
+     "category": "afternoon",
+     "file": "OCEAN/afternoon-03.mp3",
+     "text": "The sand's hot, the drinks are cold. Afternoon on Ocean."
+    },
+    {
+     "category": "afternoon",
+     "file": "OCEAN/afternoon-04.mp3",
+     "text": "Afternoon check in: sunscreen? Water? Great song? Got you covered on the last one."
+    },
+    {
+     "category": "evening",
+     "file": "OCEAN/evening-01.mp3",
+     "text": "Good evening! The sun's dipping into the water. Beautiful."
+    },
+    {
+     "category": "evening",
+     "file": "OCEAN/evening-02.mp3",
+     "text": "Bonfire time! Evening on Ocean one oh six point one."
+    },
+    {
+     "category": "evening",
+     "file": "OCEAN/evening-03.mp3",
+     "text": "Evening, everybody. Golden light, warm sand, good tunes."
+    },
+    {
+     "category": "evening",
+     "file": "OCEAN/evening-04.mp3",
+     "text": "Sunset session on Ocean. This is the best part of the day."
+    },
+    {
+     "category": "late",
+     "file": "OCEAN/late-01.mp3",
+     "text": "Late night beach walk vibes. The waves never sleep, and neither do we."
+    },
+    {
+     "category": "late",
+     "file": "OCEAN/late-02.mp3",
+     "text": "It's late, the stars are out, and the ocean's humming along."
+    },
+    {
+     "category": "late",
+     "file": "OCEAN/late-03.mp3",
+     "text": "Night swimmers, moon watchers, this one's for you."
+    },
+    {
+     "category": "late",
+     "file": "OCEAN/late-04.mp3",
+     "text": "Late night on Ocean. Somewhere it's still summer."
+    },
+    {
+     "category": "late",
+     "file": "OCEAN/late-05.mp3",
+     "text": "Can't sleep? Listen to the waves. And this song. Mostly this song."
+    }
+   ]
+  },
+  {
+   "station": "SUNSET",
+   "freq": "92.5",
+   "dj": "Diane Starr",
+   "voice": "bf_emma",
+   "sid": 21,
+   "speed": 1.0,
+   "persona": "Diane Starr, the glamorous British host of SUNSET 92.5, an 80s hits station. Witty, theatrical, a little dramatic, adores big hair, shoulder pads, power ballads and mixtapes, speaks with old-school radio charm.",
+   "lines": [
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-01.mp3",
+     "text": "Sunset ninety two point five. The greatest hits of the greatest decade."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-02.mp3",
+     "text": "You're listening to Sunset. Ninety two point five. Darling, turn it up."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-03.mp3",
+     "text": "Sunset ninety two point five. Big hair, bigger choruses."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-04.mp3",
+     "text": "This is Sunset. Ninety two point five. Pure gold."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-05.mp3",
+     "text": "Diane Starr, Sunset ninety two point five. Stay fabulous."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-06.mp3",
+     "text": "Sunset ninety two point five. Rewind, press play."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-07.mp3",
+     "text": "Shoulder pads optional. Sunset ninety two point five."
+    },
+    {
+     "category": "ident",
+     "file": "SUNSET/ident-08.mp3",
+     "text": "Sunset ninety two point five. The hits that never faded."
+    },
+    {
+     "category": "welcome",
+     "file": "SUNSET/welcome-01.mp3",
+     "text": "Well hello, darling. Welcome to Sunset ninety two point five. I'm Diane Starr, and you look marvellous."
+    },
+    {
+     "category": "welcome",
+     "file": "SUNSET/welcome-02.mp3",
+     "text": "Oh, how lovely, a new listener. Welcome to Sunset, where the hits are golden and so is the hairspray."
+    },
+    {
+     "category": "welcome",
+     "file": "SUNSET/welcome-03.mp3",
+     "text": "Welcome, welcome. Diane Starr here on Sunset ninety two point five. Let's go back in time."
+    },
+    {
+     "category": "welcome",
+     "file": "SUNSET/welcome-04.mp3",
+     "text": "Hello, gorgeous. Pull up a chair, pour something sparkling, you're on Sunset."
+    },
+    {
+     "category": "welcome",
+     "file": "SUNSET/welcome-05.mp3",
+     "text": "You've found Sunset ninety two point five. Every song a classic, every listener a star."
+    },
+    {
+     "category": "welcome",
+     "file": "SUNSET/welcome-06.mp3",
+     "text": "Diane Starr with you, darling. Let's make this hour unforgettable."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-01.mp3",
+     "text": "Now that is what I call a chorus. They simply don't make them like that anymore."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-02.mp3",
+     "text": "If you didn't air guitar to that, darling, are you even alive?"
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-03.mp3",
+     "text": "I wore leg warmers to that song once. Twice. Every weekend, actually."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-04.mp3",
+     "text": "Somewhere a cassette tape just rewound itself out of pure joy."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-05.mp3",
+     "text": "That song has more drama than my entire love life. And that's saying something."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-06.mp3",
+     "text": "Hairspray count in the studio today: three cans. And it's only Tuesday. Or is it?"
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-07.mp3",
+     "text": "That one goes out to everyone who ever made a mixtape for a crush."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-08.mp3",
+     "text": "Power ballad alert. Lighters up, or phone torches, I suppose. Times change."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-09.mp3",
+     "text": "I once danced to that on a roller rink and fell spectacularly. No regrets."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-10.mp3",
+     "text": "A synth, a drum machine and a broken heart. The perfect recipe."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-11.mp3",
+     "text": "Darling, if that song were a person, I'd marry it."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-12.mp3",
+     "text": "They called it a phase. Forty years later, here we are."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-13.mp3",
+     "text": "The keytar is criminally underrated, and I will not be taking questions."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-14.mp3",
+     "text": "That's the sound of a neon sign buzzing outside a diner at midnight. Divine."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-15.mp3",
+     "text": "Somebody pass me my sunglasses, that chorus was blinding."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-16.mp3",
+     "text": "Fun fact: I own that on vinyl, cassette and compact disc. Just to be safe."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-17.mp3",
+     "text": "Hands up if you've ever sung that one into a hairbrush. Both hands, darling."
+    },
+    {
+     "category": "banter",
+     "file": "SUNSET/banter-18.mp3",
+     "text": "Ah, the eighties. When every song came with a dramatic key change."
+    },
+    {
+     "category": "tease",
+     "file": "SUNSET/tease-01.mp3",
+     "text": "Don't you dare touch that dial. The next one is a classic."
+    },
+    {
+     "category": "tease",
+     "file": "SUNSET/tease-02.mp3",
+     "text": "Coming up, darling, a song you know every word to. Admit it."
+    },
+    {
+     "category": "tease",
+     "file": "SUNSET/tease-03.mp3",
+     "text": "Stay right there. I'm about to play one of my absolute favourites."
+    },
+    {
+     "category": "tease",
+     "file": "SUNSET/tease-04.mp3",
+     "text": "Next up, something with a key change you'll feel in your soul."
+    },
+    {
+     "category": "tease",
+     "file": "SUNSET/tease-05.mp3",
+     "text": "Hold on to your shoulder pads. The next one is huge."
+    },
+    {
+     "category": "tease",
+     "file": "SUNSET/tease-06.mp3",
+     "text": "Stick around. The next song is pure gold."
+    },
+    {
+     "category": "morning",
+     "file": "SUNSET/morning-01.mp3",
+     "text": "Good morning, darlings. Diane Starr here, and yes, my hair is already perfect."
+    },
+    {
+     "category": "morning",
+     "file": "SUNSET/morning-02.mp3",
+     "text": "Morning! Nothing wakes you up like a power chord and a strong cup of tea."
+    },
+    {
+     "category": "morning",
+     "file": "SUNSET/morning-03.mp3",
+     "text": "Rise and shine, superstars. Sunset ninety two point five is serving breakfast hits."
+    },
+    {
+     "category": "morning",
+     "file": "SUNSET/morning-04.mp3",
+     "text": "Good morning. Today's forecast: sunny, with a high chance of classics."
+    },
+    {
+     "category": "afternoon",
+     "file": "SUNSET/afternoon-01.mp3",
+     "text": "Good afternoon, darling. Time for tea, biscuits and big choruses."
+    },
+    {
+     "category": "afternoon",
+     "file": "SUNSET/afternoon-02.mp3",
+     "text": "Afternoon on Sunset. Let's put the sparkle back in your day."
+    },
+    {
+     "category": "afternoon",
+     "file": "SUNSET/afternoon-03.mp3",
+     "text": "If your afternoon needs a little drama, you've come to the right station."
+    },
+    {
+     "category": "afternoon",
+     "file": "SUNSET/afternoon-04.mp3",
+     "text": "Good afternoon. Leg warmers on? Excellent."
+    },
+    {
+     "category": "evening",
+     "file": "SUNSET/evening-01.mp3",
+     "text": "Good evening, everyone. The sun's setting, and so is the mood. Gorgeous."
+    },
+    {
+     "category": "evening",
+     "file": "SUNSET/evening-02.mp3",
+     "text": "Evening, darlings. Dinner, candles, a little Sunset ninety two point five."
+    },
+    {
+     "category": "evening",
+     "file": "SUNSET/evening-03.mp3",
+     "text": "Good evening. Shall we dance? I insist."
+    },
+    {
+     "category": "evening",
+     "file": "SUNSET/evening-04.mp3",
+     "text": "The sky's gone pink and orange, just like my favourite jacket. Good evening."
+    },
+    {
+     "category": "late",
+     "file": "SUNSET/late-01.mp3",
+     "text": "It's late, darling, and the slow dances start now."
+    },
+    {
+     "category": "late",
+     "file": "SUNSET/late-02.mp3",
+     "text": "Midnight on Sunset. The perfect hour for a power ballad."
+    },
+    {
+     "category": "late",
+     "file": "SUNSET/late-03.mp3",
+     "text": "Still up? Good. The best songs come out after dark."
+    },
+    {
+     "category": "late",
+     "file": "SUNSET/late-04.mp3",
+     "text": "Late night requests, broken hearts and big choruses. My favourite shift."
+    },
+    {
+     "category": "late",
+     "file": "SUNSET/late-05.mp3",
+     "text": "For the night owls and the romantics. Diane Starr is with you."
+    }
+   ]
+  },
+  {
+   "station": "NIGHT",
+   "freq": "99.9",
+   "dj": "Lou Midnight",
+   "voice": "am_fenrir",
+   "sid": 14,
+   "speed": 0.93,
+   "persona": "Lou Midnight, the deep-voiced, unhurried host of NIGHT 99.9, a night-drive station. Calm, a little mysterious, poetic about empty highways, city lights, rain on the windshield and the hours after midnight. Speaks slowly, in short lines.",
+   "lines": [
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-01.mp3",
+     "text": "Night ninety nine point nine. For the long drive home."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-02.mp3",
+     "text": "This is Night. Ninety nine point nine. Keep your eyes on the road."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-03.mp3",
+     "text": "Night ninety nine point nine. City lights, slow beats."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-04.mp3",
+     "text": "You're driving with Night. Ninety nine point nine."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-05.mp3",
+     "text": "Lou Midnight. Night ninety nine point nine. Stay with me."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-06.mp3",
+     "text": "Night ninety nine point nine. The road is yours."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-07.mp3",
+     "text": "Headlights on. Night ninety nine point nine."
+    },
+    {
+     "category": "ident",
+     "file": "NIGHT/ident-08.mp3",
+     "text": "Night. Ninety nine point nine. After hours."
+    },
+    {
+     "category": "welcome",
+     "file": "NIGHT/welcome-01.mp3",
+     "text": "Welcome to the night. I'm Lou Midnight, and this is Night ninety nine point nine."
+    },
+    {
+     "category": "welcome",
+     "file": "NIGHT/welcome-02.mp3",
+     "text": "Pull on to the highway. You're riding with Lou Midnight now."
+    },
+    {
+     "category": "welcome",
+     "file": "NIGHT/welcome-03.mp3",
+     "text": "Evening, traveler. Night ninety nine point nine. Let the city slide by."
+    },
+    {
+     "category": "welcome",
+     "file": "NIGHT/welcome-04.mp3",
+     "text": "You found the quiet frequency. Welcome to Night. I'll keep you company."
+    },
+    {
+     "category": "welcome",
+     "file": "NIGHT/welcome-05.mp3",
+     "text": "Lou Midnight here. Dim the dashboard, turn this up, and drive."
+    },
+    {
+     "category": "welcome",
+     "file": "NIGHT/welcome-06.mp3",
+     "text": "Welcome to Night ninety nine point nine. No destination required."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-01.mp3",
+     "text": "That one sounds like streetlights passing overhead. One, then another, then another."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-02.mp3",
+     "text": "Rain on the windshield. Wipers keeping time. Perfect."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-03.mp3",
+     "text": "The city never really sleeps. It just gets quieter. Like this."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-04.mp3",
+     "text": "If you're on the road right now, take the long way. Trust me."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-05.mp3",
+     "text": "Empty highway, full tank, a song like that. Some nights are just right."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-06.mp3",
+     "text": "There's a diner off exit nine that's open all night. Coffee's terrible. I go anyway."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-07.mp3",
+     "text": "Every red light is a chance to turn the volume up a little more."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-08.mp3",
+     "text": "Out here, the only thing brighter than the moon is the skyline."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-09.mp3",
+     "text": "Some people count sheep. I count streetlights."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-10.mp3",
+     "text": "That track was made for the hour when the radio is your only friend."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-11.mp3",
+     "text": "Somewhere a taxi driver just turned this up. Good man."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-12.mp3",
+     "text": "The best conversations happen in cars after midnight. This is one of them."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-13.mp3",
+     "text": "Neon reflections on wet asphalt. You can almost hear it in that song."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-14.mp3",
+     "text": "Keep your hands on the wheel and your mind on the music."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-15.mp3",
+     "text": "The road doesn't ask questions. That's why I like it."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-16.mp3",
+     "text": "If you're parked somewhere with a view right now, stay a little longer."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-17.mp3",
+     "text": "That one's for the delivery drivers, the nurses, the night shift. We see you."
+    },
+    {
+     "category": "banter",
+     "file": "NIGHT/banter-18.mp3",
+     "text": "Engine humming, city glowing, nowhere to be. That's the dream."
+    },
+    {
+     "category": "tease",
+     "file": "NIGHT/tease-01.mp3",
+     "text": "Stay on this road. The next one's a long, slow curve."
+    },
+    {
+     "category": "tease",
+     "file": "NIGHT/tease-02.mp3",
+     "text": "Don't take the exit yet. Something good is coming up."
+    },
+    {
+     "category": "tease",
+     "file": "NIGHT/tease-03.mp3",
+     "text": "Coming up, a song for the empty highway."
+    },
+    {
+     "category": "tease",
+     "file": "NIGHT/tease-04.mp3",
+     "text": "Keep driving. I saved the next one for this mile."
+    },
+    {
+     "category": "tease",
+     "file": "NIGHT/tease-05.mp3",
+     "text": "Next up, something dark and smooth. Like the road."
+    },
+    {
+     "category": "tease",
+     "file": "NIGHT/tease-06.mp3",
+     "text": "Stay with me. The night's not done with us yet."
+    },
+    {
+     "category": "morning",
+     "file": "NIGHT/morning-01.mp3",
+     "text": "The sun's coming up. The night shift is almost over. Morning, everybody."
+    },
+    {
+     "category": "morning",
+     "file": "NIGHT/morning-02.mp3",
+     "text": "First light on the highway. Good morning from Night ninety nine point nine."
+    },
+    {
+     "category": "morning",
+     "file": "NIGHT/morning-03.mp3",
+     "text": "Dawn is breaking. I'll stay a little longer. Good morning."
+    },
+    {
+     "category": "morning",
+     "file": "NIGHT/morning-04.mp3",
+     "text": "Morning commute? Let's keep a little of the night with us."
+    },
+    {
+     "category": "afternoon",
+     "file": "NIGHT/afternoon-01.mp3",
+     "text": "Afternoon. I don't usually see the sun. It's nice. A bit bright."
+    },
+    {
+     "category": "afternoon",
+     "file": "NIGHT/afternoon-02.mp3",
+     "text": "Good afternoon. Even in daylight, the road feels better with this."
+    },
+    {
+     "category": "afternoon",
+     "file": "NIGHT/afternoon-03.mp3",
+     "text": "Long afternoon drive? Let's make it feel like midnight."
+    },
+    {
+     "category": "afternoon",
+     "file": "NIGHT/afternoon-04.mp3",
+     "text": "Afternoon on Night ninety nine point nine. We're just counting the hours till dark."
+    },
+    {
+     "category": "evening",
+     "file": "NIGHT/evening-01.mp3",
+     "text": "The sun's going down. That's my cue. Good evening."
+    },
+    {
+     "category": "evening",
+     "file": "NIGHT/evening-02.mp3",
+     "text": "Evening. Headlights coming on all over the city. Here we go."
+    },
+    {
+     "category": "evening",
+     "file": "NIGHT/evening-03.mp3",
+     "text": "Good evening. The night is just getting started."
+    },
+    {
+     "category": "evening",
+     "file": "NIGHT/evening-04.mp3",
+     "text": "Dusk on the highway. The best time to be driving."
+    },
+    {
+     "category": "late",
+     "file": "NIGHT/late-01.mp3",
+     "text": "It's late. The roads are empty. This is our time."
+    },
+    {
+     "category": "late",
+     "file": "NIGHT/late-02.mp3",
+     "text": "Midnight. The city exhales. So should you."
+    },
+    {
+     "category": "late",
+     "file": "NIGHT/late-03.mp3",
+     "text": "Three in the morning thoughts, three in the morning songs."
+    },
+    {
+     "category": "late",
+     "file": "NIGHT/late-04.mp3",
+     "text": "If you're awake right now, you're one of us. Welcome."
+    },
+    {
+     "category": "late",
+     "file": "NIGHT/late-05.mp3",
+     "text": "The quiet hours. Long roads. Good music. Nothing else."
+    }
+   ]
+  }
+ ]
+}

@@ -79,6 +79,40 @@ pub struct HomeSettings {
     pub recommendations: HomeShelfSettings,
 }
 
+/// How often a station's DJ talks between songs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DjTalk {
+    Off,
+    Rarely,
+    #[default]
+    Sometimes,
+    Often,
+}
+
+impl DjTalk {
+    pub const ALL: [Self; 4] = [Self::Off, Self::Rarely, Self::Sometimes, Self::Often];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Rarely => "Rarely",
+            Self::Sometimes => "Sometimes",
+            Self::Often => "Every song",
+        }
+    }
+
+    /// The DJ talks at every this-many song changes (0: never).
+    pub fn every(self) -> u32 {
+        match self {
+            Self::Off => 0,
+            Self::Rarely => 4,
+            Self::Sometimes => 2,
+            Self::Often => 1,
+        }
+    }
+}
+
 /// ViceTune's own colour schemes, matched to the neon visualizer scenes.
 /// Auto picks one by the time of day.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -408,6 +442,10 @@ pub struct Settings {
     /// Seconds one song blends into the next, like a DJ; 0 is off. The
     /// car radio's stations blend extra smoothly whatever this is.
     pub crossfade_secs: u8,
+    /// How often the station DJs talk between songs.
+    pub dj_talk: DjTalk,
+    /// Claude writes the DJ's line about the next song (needs an API key).
+    pub ai_dj: bool,
     /// The phone remote: on, and the key in its address.
     pub remote_enabled: bool,
     pub remote_token: String,
@@ -627,6 +665,8 @@ impl Default for Settings {
             vice_theme: ViceTheme::Off,
             discord_status: true,
             crossfade_secs: 0,
+            dj_talk: DjTalk::Sometimes,
+            ai_dj: false,
             remote_enabled: false,
             remote_token: String::new(),
             transitions: std::collections::HashMap::new(),

@@ -457,6 +457,194 @@ pub fn remote_window(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// The Radio DJ window: the six station hosts (each can be heard), how
+/// often they talk, and the AI DJ: Claude writing the host's line about the
+/// next song, spoken on this computer in the host's own voice.
+pub fn radio_dj_window(app: &mut App, ctx: &egui::Context) {
+    use crate::dj::{AiStatus, EngineStatus};
+    if !app.show_radio_dj {
+        return;
+    }
+    let palette = app.palette;
+    let cache = app.dirs.cache.clone();
+    let mut open = true;
+    egui::Window::new("Radio DJ")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .default_width(460.0)
+        .show(ctx, |ui| {
+            ui.label("Every FM station on the car radio has its own host. They talk between songs, welcome you when you tune in, and know what time it is.");
+            ui.add_space(8.0);
+            let manifest = crate::dj::manifest(&cache);
+            egui::Grid::new("radio-dj-hosts").num_columns(3).spacing(vec2(12.0, 6.0)).show(ui, |ui| {
+                for (index, station) in crate::radio::STATIONS.iter().enumerate() {
+                    ui.label(egui::RichText::new(format!("{} {:.1}", station.name, station.freq)).strong());
+                    let voice = manifest
+                        .as_ref()
+                        .and_then(|manifest| manifest.stations.iter().find(|voice| voice.station == station.name).cloned());
+                    match &voice {
+                        Some(voice) => ui.label(&voice.dj),
+                        None => {
+                            ctx.request_repaint_after(std::time::Duration::from_millis(500));
+                            ui.label(egui::RichText::new("Loading…").color(palette.secondary))
+                        }
+                    };
+                    let hear = ui.add_enabled(voice.is_some(), egui::Button::new("▶ Hear"));
+                    if hear.clicked()
+                        && let Some(voice) = &voice
+                    {
+                        let roll = (std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map_or(0, |since| since.subsec_nanos()))
+                            >> 4;
+                        let hour = crate::util::local_hour();
+                        let moment = if roll % 2 == 0 { crate::dj::Moment::TuneIn } else { crate::dj::Moment::BetweenSongs };
+                        let line = crate::dj::pick(voice, &cache, moment, hour, &app.dj_recent, roll).cloned();
+                        let spoke = line.as_ref().is_some_and(|line| {
+                            crate::dj::speak_line(&cache, voice, line, index, crate::radio::is_night(hour))
+                        });
+                        if !spoke {
+                            app.toast("Play something on this computer first, and give the lines a moment to download.".to_owned());
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                ui.label("The hosts talk:");
+                for talk in crate::settings::DjTalk::ALL {
+                    if ui.selectable_label(app.settings.dj_talk == talk, talk.label()).clicked() {
+                        app.settings.dj_talk = talk;
+                        app.mark_settings_dirty();
+                    }
+                }
+            });
+            ui.separator();
+            ui.label(egui::RichText::new("AI DJ").strong().size(16.0));
+            ui.label("Claude writes what the host says about the song coming up, in the host's own style, and the host's own voice says it over the song's intro.");
+            ui.add_space(6.0);
+            let mut ai = app.settings.ai_dj;
+            if ui.checkbox(&mut ai, "AI DJ on").changed() {
+                app.settings.ai_dj = ai;
+                app.mark_settings_dirty();
+            }
+            ui.add_space(6.0);
+            // 1. The Anthropic API key.
+            ui.label(egui::RichText::new("1. Your Anthropic API key").strong());
+            if app.ai_key.is_some() {
+                ui.horizontal(|ui| {
+                    ui.colored_label(palette.accent, if cfg!(windows) { "✓ Key saved, protected for your Windows user." } else { "✓ Key saved." });
+                    if ui.button("Remove").clicked() {
+                        crate::dj::forget_key(&app.dirs.state);
+                        app.ai_key = None;
+                    }
+                });
+            } else {
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut app.ai_key_input).password(true).hint_text("sk-ant-…").desired_width(260.0));
+                    let key = app.ai_key_input.trim().to_owned();
+                    if ui.add_enabled(key.starts_with("sk-ant-"), egui::Button::new("Save")).clicked() {
+                        match crate::dj::save_key(&app.dirs.state, &key) {
+                            Ok(()) => {
+                                app.ai_key = Some(key);
+                                app.ai_key_input.clear();
+                            }
+                            Err(error) => app.toast(format!("Couldn't save the key: {error}")),
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.small("Get one at");
+                    ui.hyperlink_to(egui::RichText::new("console.anthropic.com").small(), "https://console.anthropic.com/settings/keys");
+                    ui.small("(each line costs a tiny fraction of a cent).");
+                });
+            }
+            ui.add_space(6.0);
+            // 2. The voice program and the hosts' voices.
+            ui.label(egui::RichText::new("2. The hosts' voices on this computer").strong());
+            match crate::dj::engine_status(&cache) {
+                EngineStatus::Ready => {
+                    ui.horizontal(|ui| {
+                        ui.colored_label(palette.accent, "✓ Ready. Lines are spoken here, offline.");
+                        if ui.small_button("Remove").clicked() {
+                            crate::dj::remove_engine(&cache);
+                        }
+                    });
+                }
+                EngineStatus::Downloading(label, progress) => {
+                    ui.add(egui::ProgressBar::new(progress).text(label));
+                    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+                }
+                EngineStatus::Failed(error) => {
+                    ui.colored_label(palette.danger, error);
+                    if ui.button("Try again").clicked() {
+                        crate::dj::install_engine(&cache);
+                    }
+                }
+                EngineStatus::Unsupported => {
+                    ui.colored_label(palette.secondary, "Not available on this computer yet.");
+                }
+                EngineStatus::Missing | EngineStatus::Unknown => {
+                    ui.label("A one-time download of about 155 MB: the voice program and the hosts' voices.");
+                    if ui.button("Download the voices").clicked() {
+                        crate::dj::install_engine(&cache);
+                    }
+                }
+            }
+            ui.add_space(6.0);
+            // 3. Try it.
+            ui.label(egui::RichText::new("3. Try it").strong());
+            let station = app.on_air.as_ref().map_or(0, |on_air| on_air.station);
+            let voice = crate::dj::voice_for(&cache, station);
+            let song = app.now_playing().filter(|now| !now.is_episode).map(|now| crate::dj::Song {
+                uri: now.uri.clone(),
+                title: now.title.clone(),
+                artist: now.subtitle.clone(),
+                album: now.album_name.clone(),
+                year: None,
+            });
+            let ready = app.ai_key.is_some()
+                && crate::dj::engine_status(&cache) == EngineStatus::Ready
+                && voice.is_some()
+                && song.is_some();
+            let host = voice.as_ref().map_or("the host".to_owned(), |voice| voice.dj.clone());
+            if ui
+                .add_enabled(ready, egui::Button::new(format!("Hear {host} introduce this song")))
+                .on_disabled_hover_text("Save a key, download the voices, and play a song on this computer.")
+                .clicked()
+                && let (Some(key), Some(voice), Some(song)) = (app.ai_key.clone(), voice, song)
+            {
+                crate::dj::test_ai(&cache, &key, &voice, crate::util::local_hour(), song);
+            }
+            match crate::dj::ai_status() {
+                AiStatus::Writing(song) => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!("Writing and voicing a line for {song}…"));
+                    });
+                    ctx.request_repaint_after(std::time::Duration::from_millis(300));
+                }
+                AiStatus::Ready(text) => {
+                    ui.label(egui::RichText::new(format!("Ready for the next song: \u{201c}{text}\u{201d}")).italics());
+                }
+                AiStatus::Failed(error) => {
+                    ui.colored_label(palette.danger, error);
+                }
+                AiStatus::Idle => {}
+            }
+            if let Some((dj, text)) = crate::dj::last_spoken() {
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new(format!("{dj}: \u{201c}{text}\u{201d}")).small().color(palette.secondary));
+            }
+        });
+    if !open {
+        app.show_radio_dj = false;
+    }
+}
+
 /// Asks for the screenshot a capture needs, and saves it when it comes.
 pub fn handle_capture(app: &mut App, ctx: &egui::Context) {
     let Some(capture) = &mut app.capture else {

@@ -216,6 +216,7 @@ pbkdf2 = "0.12"
 aes = "0.8"
 ctr = "0.9"
 qrcode = { version = "0.14", default-features = false }
+bzip2 = "0.6"
 
 [target.'cfg(unix)'.dependencies]
 # Tells a Soloist that has fully exited from one still dying (`soloist/mod.rs`).

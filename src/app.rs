@@ -550,6 +550,16 @@ pub struct App {
     pub phone_remote: Option<crate::remote::Remote>,
     /// Tempos heard for songs played here.
     pub tempos: crate::tempo::Memory,
+    /// The station DJs: lines heard lately, a running dice roll, the
+    /// Anthropic API key for the AI DJ, the song the queue was refreshed
+    /// for, and the Radio DJ window.
+    pub dj_recent: std::collections::VecDeque<String>,
+    dj_roll: u32,
+    pub ai_key: Option<String>,
+    ai_queue_for: Option<String>,
+    pub show_radio_dj: bool,
+    pub ai_key_input: String,
+    ai_key_tried: bool,
     pub remote_error: Option<String>,
     pub show_remote: bool,
     pub extra_view: Option<crate::ui::extras::ExtraView>,
@@ -1321,6 +1331,13 @@ impl App {
             shuffle_search: false,
             phone_remote: None,
             tempos: crate::tempo::Memory::default(),
+            dj_recent: std::collections::VecDeque::new(),
+            dj_roll: 0x9E37_79B9,
+            ai_key: None,
+            ai_queue_for: None,
+            show_radio_dj: false,
+            ai_key_input: String::new(),
+            ai_key_tried: false,
             remote_error: None,
             show_remote: false,
             extra_view: None,
@@ -6031,26 +6048,118 @@ impl App {
                 bpm,
             });
         crate::sink::plan_crossfade(plan);
+        self.update_dj(now.as_ref());
+    }
+
+    /// The station's DJ: a welcome when tuned in, then a line every few
+    /// songs (Claude's line about the song when the AI DJ is on), and the
+    /// next AI line written while the current song plays.
+    fn update_dj(&mut self, now: Option<&crate::app::NowPlaying>) {
+        let every = self.settings.dj_talk.every();
+        let cache = self.dirs.cache.clone();
+        if !self.ai_key_tried && (self.settings.ai_dj || self.show_radio_dj) {
+            self.ai_key_tried = true;
+            self.ai_key = crate::dj::load_key(&self.dirs.state);
+        }
         let Some(on_air) = &mut self.on_air else {
             return;
         };
-        if let Some(now) = &now {
-            on_air.track_changed(&now.uri);
+        let station = on_air.station;
+        let previous = on_air.track.clone();
+        if let Some(now) = now {
+            on_air.track_changed(&now.uri, every);
         }
-        let playing_here = now.as_ref().is_some_and(|now| now.playing && now.local);
-        if let Some(at) = on_air.ident_at
-            && Instant::now() >= at
-        {
+        let talks_next = on_air.talks_next(every);
+        let due = on_air.ident_at.filter(|at| Instant::now() >= *at).is_some();
+        let tune_in = on_air.changes == 0;
+        if due {
             on_air.ident_at = None;
-            if playing_here {
-                let night = crate::radio::is_night(crate::util::local_hour());
-                let variant = on_air.changes / 3;
-                crate::radio::play_ident(on_air.station, night, variant);
-                // Ready the next one.
-                let cache = crate::radio::voice_cache(&self.dirs.cache);
-                crate::radio::prepare_voice(&cache, on_air.station, night, variant + 1);
+        }
+        let playing_here = now.is_some_and(|now| now.playing && now.local);
+        let hour = crate::util::local_hour();
+        let night = crate::radio::is_night(hour);
+        let voice = crate::dj::voice_for(&cache, station);
+        if due && playing_here && every > 0 {
+            self.dj_roll = self.dj_roll.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let roll = self.dj_roll >> 8;
+            let ai = !tune_in
+                && self.settings.ai_dj
+                && now.is_some_and(|now| crate::dj::speak_ai_line(&now.uri, voice.as_ref().map_or("", |voice| voice.dj.as_str())));
+            let recorded = !ai
+                && voice.as_ref().is_some_and(|voice| {
+                    let moment = if tune_in { crate::dj::Moment::TuneIn } else { crate::dj::Moment::BetweenSongs };
+                    crate::dj::pick(voice, &cache, moment, hour, &self.dj_recent, roll).is_some_and(|line| {
+                        let spoke = crate::dj::speak_line(&cache, voice, line, station, night);
+                        if spoke {
+                            self.dj_recent.push_back(line.file.clone());
+                            if self.dj_recent.len() > 24 {
+                                self.dj_recent.pop_front();
+                            }
+                        }
+                        spoke
+                    })
+                });
+            if !ai && !recorded {
+                // No DJ lines downloaded yet: the jingle and the computer's voice.
+                crate::radio::play_ident(station, night, on_air_changes(self.on_air.as_ref()) / 3);
             }
         }
+        // Lines download on first tuning in; the fallback voice is readied
+        // meanwhile.
+        if voice.is_some() {
+            crate::dj::prefetch(&cache, station);
+        } else if due {
+            let cache = crate::radio::voice_cache(&cache);
+            crate::radio::prepare_voice(&cache, station, night, 0);
+        }
+        // The AI DJ writes the next line while this song plays.
+        let Some(now) = now.filter(|now| now.playing && now.local) else {
+            return;
+        };
+        let Some(key) = self.ai_key.clone().filter(|_| self.settings.ai_dj && talks_next) else {
+            return;
+        };
+        let Some(voice) = voice else {
+            return;
+        };
+        let left = now.duration_ms.saturating_sub(now.position_ms);
+        if left > 80_000 || left < 5_000 {
+            return;
+        }
+        if self.ai_queue_for.as_deref() != Some(now.uri.as_str()) {
+            self.ai_queue_for = Some(now.uri.clone());
+            self.actions.push(Action::RefreshQueue);
+            return;
+        }
+        let next = match &self.queue {
+            crate::model::Loadable::Loaded(queue) => queue.queue.iter().find_map(|item| match item {
+                crate::api::models::PlayableItem::Track(track) if track.uri != now.uri => Some(crate::dj::Song {
+                    uri: track.uri.clone(),
+                    title: track.name.clone(),
+                    artist: track.artists.first().map(|artist| artist.name.clone()).unwrap_or_default(),
+                    album: track.album.as_ref().map(|album| album.name.clone()).unwrap_or_default(),
+                    year: track
+                        .album
+                        .as_ref()
+                        .and_then(|album| album.release_date.as_deref())
+                        .map(|date| date.chars().take(4).collect()),
+                }),
+                _ => None,
+            }),
+            _ => None,
+        };
+        let Some(next) = next else {
+            return;
+        };
+        let current = crate::dj::Song {
+            uri: now.uri.clone(),
+            title: now.title.clone(),
+            artist: now.subtitle.clone(),
+            album: now.album_name.clone(),
+            year: None,
+        };
+        let _ = previous;
+        crate::dj::prepare_ai_line(&cache, &key, &voice, hour, Some(current), next);
     }
 
     /// Keeps the Discord status on the song playing, cleared while paused
@@ -14328,6 +14437,17 @@ impl App {
                 self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap, Instant::now()));
             }
             Action::ShowPhoneRemote => self.show_remote = true,
+            Action::ShowRadioDj => {
+                self.show_radio_dj = true;
+                if !self.ai_key_tried {
+                    self.ai_key_tried = true;
+                    self.ai_key = crate::dj::load_key(&self.dirs.state);
+                }
+                // Every DJ's lines, so each can be heard from the window.
+                for station in 0..crate::radio::STATIONS.len() {
+                    crate::dj::prefetch(&self.dirs.cache, station);
+                }
+            }
             Action::SetViceTheme(choice) => {
                 self.settings.vice_theme = choice;
                 if let Some(scene) = self.vice_theme_now().scene() {
@@ -38458,4 +38578,8 @@ mod tests {
             widgets::sanitize_error_message("500 Internal Server Error", Locale::English);
         assert_eq!(server_err.as_ref(), "500 Internal Server Error");
     }
+}
+
+fn on_air_changes(on_air: Option<&crate::radio::OnAir>) -> u32 {
+    on_air.map_or(0, |on_air| on_air.changes)
 }

@@ -19,6 +19,7 @@ pub mod remote;
 pub mod wrapped;
 pub mod mix;
 pub mod tempo;
+pub mod dj;
 pub mod device_history;
 pub mod emoji;
 pub mod eq;

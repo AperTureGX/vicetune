@@ -660,6 +660,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                             (Icon::Share, gettext(locale, "Share now playing").to_string(), Action::OpenShareCard),
                             (Icon::Trophy, gettext(locale, "Vice Wrapped").to_string(), Action::OpenWrapped),
                             (Icon::Smartphone, gettext(locale, "Phone remote").to_string(), Action::ShowPhoneRemote),
+                            (Icon::Headphones, gettext(locale, "Radio DJ").to_string(), Action::ShowRadioDj),
                         ]);
                         for (icon, label, action) in items {
                             if super::widgets::menu_item(ui, &palette, Some(icon), &label) {

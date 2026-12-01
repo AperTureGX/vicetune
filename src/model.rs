@@ -1446,6 +1446,8 @@ pub enum Action {
     },
     OpenWrapped,
     ShowPhoneRemote,
+    /// The Radio DJ window: the station hosts, how often they talk, the AI DJ.
+    ShowRadioDj,
     /// The pointer or a key on a view of a Windows Media Player skin.
     WmpInput {
         view: u32,

@@ -97,6 +97,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         );
     }
     extras::remote_window(app, ctx);
+    extras::radio_dj_window(app, ctx);
     extras::handle_capture(app, ctx);
     if app.extra_view.is_some() {
         extras::show(app, ui);

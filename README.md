@@ -51,7 +51,28 @@ The equaliser and the spectrum use the sound of the built-in player on this comp
 
 On the car radio, an **empty** preset button is that station's own sound: VICE plays synthwave, NEON club hits, PALM chill, OCEAN summer hits, SUNSET 80s hits and NIGHT night-drive music. ViceTune first looks for a playlist in your library whose name matches the mood (say, "Chill vibes" for PALM), then for the best Spotify playlist, and plays it shuffled. A button you stored a preset on plays that instead. The phone remote has the six stations too.
 
-While a station is on air, a **jingle and a voice** name it ("You're listening to VICE 101.5") when you tune in and every third song, with the music ducked underneath. From 9 pm to 6 am the jingles turn darker and the voice says "Late night on …". The voice is your computer's own text-to-speech (Windows' built-in voices), made once and kept in the cache, filtered to sound like it's coming over the air.
+Every station has its own **DJ**, with a name, a personality and a realistic voice:
+
+| Station | DJ | Sound |
+|---|---|---|
+| VICE 101.5 | Rico Vance | smooth, unhurried synthwave cool |
+| NEON 94.3 | Jade Nova | high-energy club host |
+| PALM 88.7 | Marley Shore | warm, laid-back, gentle |
+| OCEAN 106.1 | Kai Rivers | sunny surfer, always on beach time |
+| SUNSET 92.5 | Diane Starr | glamorous British 80s host |
+| NIGHT 99.9 | Lou Midnight | deep, slow, late-night driver |
+
+Each DJ has about 55 recorded lines: station IDs over a jingle, a welcome when you tune in, banter between songs, teases for what's next, and lines for the morning, afternoon, evening and late at night. They download into the cache the first time you tune in (about a megabyte a station). The music dips under the voice, like on the radio. **Car button → Radio DJ** lets you hear each DJ and choose how often they talk: every song, sometimes (every second song), rarely or never.
+
+### AI DJ (Claude)
+
+With the **AI DJ** on, Claude writes what the DJ says about the song coming up, in that DJ's own personality, and the DJ's own voice says it over the start of the song. Set it up in **Car button → Radio DJ**:
+
+1. Paste an Anthropic API key from [console.anthropic.com](https://console.anthropic.com/settings/keys). It is kept sealed for your Windows user. Each line costs a tiny fraction of a cent.
+2. Download the voices once (about 155 MB): the open-source [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) voice program and the Kokoro voices the DJs were recorded with. The downloads are checked against fixed SHA-256 checksums before anything runs, and lines are then spoken on your computer, offline.
+3. Press **Hear … introduce this song** to try it.
+
+While a song plays, ViceTune looks at what's next in the queue and has the line ready before the song ends. If it isn't ready in time, the DJ uses a recorded line instead. The lines are in `voices/`, and the scripts and personas in `tools/voices/scripts.py`.
 
 ## Crossfade
 
