@@ -46,8 +46,18 @@ jobs:
       - run: rustup target add x86_64-pc-windows-msvc
 
       # MilkDrop's libprojectM reads OpenGL through GLEW on Windows.
+      # vcpkg downloads GLEW's sources; a passing network hiccup should
+      # not fail a release, so it gets three tries.
       - name: GLEW for MilkDrop
-        run: vcpkg install glew:x64-windows-static
+        shell: pwsh
+        run: |
+          for ($try = 1; $try -le 3; $try++) {
+            vcpkg install glew:x64-windows-static
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "vcpkg failed (try $try of 3), retrying in 30 s"
+            Start-Sleep -Seconds 30
+          }
+          exit 1
 
       - name: MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
