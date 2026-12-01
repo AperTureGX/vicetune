@@ -21,6 +21,7 @@ pub const DOWNLOAD_PAGE: &str = "https://github.com/AperTureGX/vicetune/releases
 /// interface language: Windows on ARM is pointed at Microsoft's
 /// compatibility pack, where its OpenGL comes from; anything else at the
 /// graphics driver and the download guide.
+#[cfg(not(target_os = "ios"))]
 pub fn no_window_dialog(
     locale: crate::i18n::Locale,
     trouble: &fastframe_graphics::Trouble<'_>,
@@ -39,6 +40,7 @@ pub fn no_window_dialog(
 
 /// The dialog's explanation for `cause`, or `None` for a cause fastframe
 /// added later, which keeps fastframe's English.
+#[cfg(not(target_os = "ios"))]
 fn no_window_body(
     locale: crate::i18n::Locale,
     cause: fastframe_graphics::Cause,

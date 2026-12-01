@@ -6,6 +6,40 @@
 //! the interface with `request_repaint`, so the app stays event-driven and
 //! idle when nothing is happening.
 
+
+/// iPhone has no desktop file dialogs: the pickers there find nothing, and
+/// the playlist cover and local files folder keep what they had.
+#[cfg(target_os = "ios")]
+mod rfd {
+    pub struct FileHandle(std::path::PathBuf);
+
+    impl FileHandle {
+        pub fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    pub struct AsyncFileDialog;
+
+    impl AsyncFileDialog {
+        pub fn new() -> Self {
+            Self
+        }
+        pub fn set_title(self, _title: &str) -> Self {
+            self
+        }
+        pub fn add_filter(self, _name: &str, _extensions: &[&str]) -> Self {
+            self
+        }
+        pub fn pick_file(self) -> impl std::future::Future<Output = Option<FileHandle>> + Send {
+            std::future::ready(None)
+        }
+        pub fn pick_folder(self) -> impl std::future::Future<Output = Option<FileHandle>> + Send {
+            std::future::ready(None)
+        }
+    }
+}
+
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
