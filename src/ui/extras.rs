@@ -14,7 +14,8 @@ use super::vice_vis;
 /// A full-window extra.
 pub enum ExtraView {
     Share,
-    Wrapped(Recap),
+    /// The recap, and when it opened: it plays its intro first.
+    Wrapped(Recap, std::time::Instant),
 }
 
 /// A picture of part of the window, asked for and not yet received.
@@ -41,8 +42,22 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     share_card(app, ui, card);
                     "now-playing"
                 }
-                Some(ExtraView::Wrapped(ref recap)) => {
+                Some(ExtraView::Wrapped(ref recap, opened)) => {
                     let recap = recap.clone();
+                    let reduced = crate::motion::reduced(ui.ctx());
+                    let t = if reduced { INTRO_END } else { opened.elapsed().as_secs_f32() };
+                    // A click skips the intro.
+                    if t < INTRO_END
+                        && ui.input(|input| input.pointer.any_click())
+                        && let Some(ExtraView::Wrapped(_, opened)) = &mut app.extra_view
+                    {
+                        *opened -= std::time::Duration::from_secs_f32(INTRO_END);
+                    }
+                    if t < INTRO_END {
+                        intro(app, ui, rect, card, &recap, t);
+                        ui.ctx().request_repaint();
+                        return;
+                    }
                     wrapped_card(app, ui, card, &recap);
                     "vice-wrapped"
                 }
@@ -242,6 +257,138 @@ fn wrapped_card(app: &mut App, ui: &egui::Ui, card: Rect, recap: &Recap) {
         extra.push(format!("Prime time: {}", crate::wrapped::hour_label(hour)));
     }
     painter.text(pos2(x, y), Align2::LEFT_TOP, extra.join("   ·   "), theme::regular(3.0 * unit), Color32::from_white_alpha(190));
+}
+
+// ------------------------------------------------------------ the intro
+//
+// The same timeline as docs/wrapped-intro.css: on a dark #222 stage a
+// triangle, a green circle and a grey square pop in at the centre, orbit,
+// gather, and the square grows into the Vice Wrapped card while the circle
+// bursts into a neon ring and the night scene comes up behind.
+
+/// Seconds the intro lasts; the card's words fade in over its last part.
+pub const INTRO_END: f32 = 2.9;
+const APPEAR: f32 = 0.45;
+const ORBIT_END: f32 = 1.35;
+const GATHER_END: f32 = 1.7;
+const GROW_END: f32 = 2.3;
+
+const STAGE: Color32 = Color32::from_rgb(0x22, 0x22, 0x22);
+const SQUARE_TOP: Color32 = Color32::from_rgb(0x30, 0x30, 0x30);
+const SQUARE_BOTTOM: Color32 = Color32::from_rgb(0x75, 0x75, 0x75);
+const CIRCLE: Color32 = Color32::from_rgb(0x1c, 0xd9, 0x9d);
+const TRIANGLE: Color32 = Color32::from_rgb(0xf5, 0xf5, 0xf5);
+
+fn phase(t: f32, from: f32, to: f32) -> f32 {
+    ((t - from) / (to - from)).clamp(0.0, 1.0)
+}
+
+fn ease_out_back(x: f32) -> f32 {
+    let (c1, c3) = (1.70158, 2.70158);
+    1.0 + c3 * (x - 1.0).powi(3) + c1 * (x - 1.0).powi(2)
+}
+
+fn ease_in_out(x: f32) -> f32 {
+    if x < 0.5 { 4.0 * x * x * x } else { 1.0 - (-2.0 * x + 2.0).powi(3) / 2.0 }
+}
+
+fn rotate(point: egui::Vec2, angle: f32) -> egui::Vec2 {
+    let (sin, cos) = angle.sin_cos();
+    vec2(point.x * cos - point.y * sin, point.x * sin + point.y * cos)
+}
+
+/// The square: a rotated box with the top-to-bottom grey gradient.
+fn square(painter: &egui::Painter, centre: egui::Pos2, size: egui::Vec2, angle: f32, top: Color32, bottom: Color32) {
+    let half = size / 2.0;
+    let corners = [vec2(-half.x, -half.y), vec2(half.x, -half.y), vec2(half.x, half.y), vec2(-half.x, half.y)];
+    let colours = [top, top, bottom, bottom];
+    let mut mesh = egui::Mesh::default();
+    for (corner, colour) in corners.iter().zip(colours) {
+        mesh.colored_vertex(centre + rotate(*corner, angle), colour);
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(mesh);
+}
+
+fn triangle(painter: &egui::Painter, centre: egui::Pos2, size: f32, angle: f32, colour: Color32) {
+    let half = size / 2.0;
+    // polygon(50% 0%, 0% 100%, 100% 100%)
+    let points = [vec2(0.0, -half), vec2(-half, half), vec2(half, half)]
+        .map(|point| centre + rotate(point, angle))
+        .to_vec();
+    painter.add(egui::Shape::convex_polygon(points, colour, Stroke::NONE));
+}
+
+fn intro(app: &mut App, ui: &mut egui::Ui, rect: Rect, card: Rect, recap: &Recap, t: f32) {
+    let (neon, _) = vice_vis::scene_neon(app);
+    let painter = ui.painter().with_clip_rect(rect);
+    let centre = rect.center();
+    let size = 50.0 * (rect.height() / 800.0).clamp(1.0, 1.6);
+    // The stage, then the night scene fading up behind as the card grows.
+    let scene = phase(t, GATHER_END, GROW_END);
+    if scene > 0.0 {
+        vice_vis::backdrop(app, ui, rect);
+        painter.rect_filled(rect, 0.0, Color32::from_black_alpha(170));
+    }
+    painter.rect_filled(rect, 0.0, STAGE.gamma_multiply(1.0 - ease_in_out(scene)));
+
+    // Pop in, one after another: triangle, circle, square.
+    let pop = |delay: f32| ease_out_back(phase(t, delay, APPEAR + delay)).max(0.0);
+    // Orbit: the three circle the centre, a third of a turn apart.
+    let orbit = ease_in_out(phase(t, APPEAR, ORBIT_END));
+    let gather = ease_in_out(phase(t, ORBIT_END, GATHER_END));
+    let radius = size * 1.8 * (orbit * 4.0).min(1.0) * (1.0 - gather);
+    let spin = orbit * std::f32::consts::TAU;
+    let place = |offset: f32| centre + rotate(vec2(0.0, -radius), spin + offset);
+    let grow = ease_in_out(phase(t, GATHER_END, GROW_END));
+
+    // The circle: behind the square, swelling as they gather, then bursting
+    // into a neon ring that fades.
+    let circle_colour = lerp_colour(CIRCLE, neon, gather);
+    if grow < 1.0 {
+        let circle_size = size * pop(0.08) * (1.0 + gather * 1.2);
+        if grow == 0.0 {
+            painter.circle_filled(place(std::f32::consts::TAU / 3.0), circle_size / 2.0, circle_colour);
+        } else {
+            let ring = circle_size / 2.0 + grow * rect.width() * 0.6;
+            painter.circle_stroke(centre, ring, Stroke::new(6.0 * (1.0 - grow) + 1.0, circle_colour.gamma_multiply(1.0 - grow)));
+        }
+    }
+    // The triangle: spinning against the orbit, folding away as they gather.
+    let triangle_size = size * pop(0.0) * (1.0 - gather);
+    if triangle_size > 0.5 {
+        triangle(&painter, place(-std::f32::consts::TAU / 3.0), triangle_size, -spin * 2.0, TRIANGLE);
+    }
+    // The square, in front: spins a half turn, then grows into the card.
+    let square_angle = spin / 2.0 * (1.0 - gather) + gather * std::f32::consts::FRAC_PI_4 * (1.0 - grow).powi(4);
+    let start = Rect::from_center_size(place(0.0), vec2(size, size) * pop(0.16));
+    let grown = lerp_rect(start, card, grow);
+    let top = lerp_colour(SQUARE_TOP, Color32::from_rgb(0x2a, 0x10, 0x3c), grow);
+    let bottom = lerp_colour(SQUARE_BOTTOM, Color32::from_rgb(0x12, 0x08, 0x1c), grow);
+    if grow < 1.0 {
+        square(&painter, grown.center(), grown.size(), square_angle, top, bottom);
+    }
+    if grow > 0.6 {
+        let grow = (grow - 0.6) / 0.4;
+        ui.painter().rect_stroke(grown, 18.0 * grow, Stroke::new(2.0, neon.gamma_multiply(grow)), egui::StrokeKind::Inside);
+    }
+    // The card itself fades in over the grown square.
+    let reveal = phase(t, GROW_END - 0.15, INTRO_END);
+    if reveal > 0.0 {
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        child.multiply_opacity(ease_in_out(reveal));
+        wrapped_card(app, &child, card, recap);
+    }
+}
+
+fn lerp_colour(from: Color32, to: Color32, t: f32) -> Color32 {
+    let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+    Color32::from_rgba_unmultiplied(mix(from.r(), to.r()), mix(from.g(), to.g()), mix(from.b(), to.b()), mix(from.a(), to.a()))
+}
+
+fn lerp_rect(from: Rect, to: Rect, t: f32) -> Rect {
+    Rect::from_min_max(from.min.lerp(to.min, t), from.max.lerp(to.max, t))
 }
 
 /// The phone remote's window: its QR code, its address and its switch.

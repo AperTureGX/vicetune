@@ -14283,7 +14283,7 @@ impl App {
                     jiff::Timestamp::now(),
                     &jiff::tz::TimeZone::system(),
                 );
-                self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap));
+                self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap, Instant::now()));
             }
             Action::ShowPhoneRemote => self.show_remote = true,
             Action::SetViceTheme(choice) => {

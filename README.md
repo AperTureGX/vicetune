@@ -59,7 +59,7 @@ While a station is on air, a **jingle and a voice** name it ("You're listening t
 
 ## Share cards and Vice Wrapped
 
-Car button → **Share now playing** makes a neon card of the song, its cover and the scene. **Vice Wrapped** sums up your last seven days of listening in ViceTune: hours listened, songs, artists, your streak, top songs and artists, your biggest day and prime time, and a rank from STREET LEVEL to KING OF THE CITY. **Save & copy picture** copies the card to the clipboard and saves it as a PNG in **Pictures\ViceTune**.
+Car button → **Share now playing** makes a neon card of the song, its cover and the scene. **Vice Wrapped** sums up your last seven days of listening in ViceTune: hours listened, songs, artists, your streak, top songs and artists, your biggest day and prime time, and a rank from STREET LEVEL to KING OF THE CITY. Wrapped opens with a short intro: a square, a green circle and a triangle pop in on a dark stage, orbit, gather, and the square grows into the card while the circle bursts into a neon ring (click to skip). The same intro is in `docs/wrapped-intro.css` for the web. **Save & copy picture** copies the card to the clipboard and saves it as a PNG in **Pictures\ViceTune**.
 
 ## Phone remote
 
