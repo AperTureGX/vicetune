@@ -13,6 +13,7 @@ pub mod home;
 mod keys;
 pub mod library;
 pub mod login;
+pub mod extras;
 mod karaoke;
 mod dashboard;
 mod lyrics;
@@ -94,6 +95,15 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ),
             ),
         );
+    }
+    extras::remote_window(app, ctx);
+    extras::handle_capture(app, ctx);
+    if app.extra_view.is_some() {
+        extras::show(app, ui);
+        dialogs::show(app, ctx);
+        toasts(app, ctx, 20.0);
+        caption_buttons(ui, &app.palette, app.locale);
+        return;
     }
     if app.karaoke || app.dashboard {
         if app.karaoke {

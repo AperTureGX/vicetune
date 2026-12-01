@@ -845,8 +845,15 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         )
         .when(!cfg!(target_os = "macos")),
         RowText::new(start_with_computer.clone(), start_detail).when(start_available),
+        RowText::new(
+            gettext(locale, "Crossfade"),
+            gettext(
+                locale,
+                "Blend each song into the next like a DJ. The car radio's stations always blend smoothly.",
+            ),
+        ),
     ];
-    for index in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12] {
+    for index in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 16] {
         playback_rows[index].available &= built_in;
     }
     if section_matches(&needle, &playback, &playback_rows) {
@@ -947,6 +954,31 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     }
                 },
             );
+            {
+                let choices = [0u8, 3, 6, 9, 12];
+                let label = |secs: u8| {
+                    if secs == 0 { gettext(locale, "Off").to_string() } else { format!("{secs} s") }
+                };
+                let width = choices
+                    .iter()
+                    .map(|secs| theme::soft_button_width(ui, &label(*secs)))
+                    .sum::<f32>()
+                    + 6.0 * (choices.len() - 1) as f32;
+                filtered_row_sized(ui, &palette, &needle, &playback, &playback_rows[16], width, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        for secs in choices.iter().rev() {
+                            let selected = app.settings.crossfade_secs == *secs;
+                            if theme::soft_button(ui, &palette, None, &label(*secs), selected).clicked()
+                                && !selected
+                            {
+                                app.settings.crossfade_secs = *secs;
+                                changed = true;
+                            }
+                        }
+                    });
+                });
+            }
             filtered_row(ui, &palette, &needle, &playback, &playback_rows[3], |ui| {
                 if widgets::switch(
                     ui,

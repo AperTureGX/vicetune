@@ -1435,6 +1435,10 @@ pub enum Action {
     SetKaraoke(bool),
     /// The full-screen car PC and tablet layout.
     SetDashboard(bool),
+    /// The "Now playing" card to share, Vice Wrapped, the phone remote.
+    OpenShareCard,
+    OpenWrapped,
+    ShowPhoneRemote,
     /// The pointer or a key on a view of a Windows Media Player skin.
     WmpInput {
         view: u32,

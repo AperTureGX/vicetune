@@ -47,6 +47,36 @@ Presets 1–6 are FM stations: **VICE 101.5, NEON 94.3, PALM 88.7, OCEAN 106.1, 
 Keyboard: ↑/↓ volume, ←/→ track, Space play/pause, 1–6, Esc to leave.
 The equaliser and the spectrum use the sound of the built-in player on this computer. Music playing on another device can be controlled, but its sound never reaches ViceTune.
 
+## Radio stations that play themselves
+
+On the car radio, an **empty** preset button is that station's own sound: VICE plays synthwave, NEON club hits, PALM chill, OCEAN summer hits, SUNSET 80s hits and NIGHT night-drive music. ViceTune first looks for a playlist in your library whose name matches the mood (say, "Chill vibes" for PALM), then for the best Spotify playlist, and plays it shuffled. A button you stored a preset on plays that instead. The phone remote has the six stations too.
+
+While a station is on air, a **jingle and a voice** name it ("You're listening to VICE 101.5") when you tune in and every third song, with the music ducked underneath. From 9 pm to 6 am the jingles turn darker and the voice says "Late night on …". The voice is your computer's own text-to-speech (Windows' built-in voices), made once and kept in the cache, filtered to sound like it's coming over the air.
+
+## Crossfade
+
+**Settings → Playback → Crossfade** blends each song into the next like a DJ: Off, 3, 6, 9 or 12 seconds. The car radio's stations always blend over 9 seconds. Crossfade needs the music to be playing on this computer.
+
+## Share cards and Vice Wrapped
+
+Car button → **Share now playing** makes a neon card of the song, its cover and the scene. **Vice Wrapped** sums up your last seven days of listening in ViceTune: hours listened, songs, artists, your streak, top songs and artists, your biggest day and prime time, and a rank from STREET LEVEL to KING OF THE CITY. **Save & copy picture** copies the card to the clipboard and saves it as a PNG in **Pictures\ViceTune**.
+
+## Phone remote
+
+Car button → **Phone remote**, then turn it on and scan the QR code with your phone's camera. Your phone gets a big remote with play, skip, volume, shuffle, like and the six stations, with no app to install. The phone has to be on the same Wi-Fi. Windows may ask once whether to allow ViceTune on private networks; allow it. The address has a secret key in it; **New link** makes a new one, and the old link stops working.
+
+## Windows integration
+
+The song shows in the Windows volume popup and on the lock screen, media keys and headphone buttons work, and play, previous and next buttons sit under the taskbar thumbnail.
+
+## Compare with the Spotify app
+
+`tools/compare-with-spotify.ps1` measures ViceTune and the official Spotify app on your PC: how long each takes to open its window, the memory of all its processes, and its disk space. Close both apps and run `powershell -ExecutionPolicy Bypass -File tools\compare-with-spotify.ps1 -Runs 3`.
+
+## Website
+
+The landing page is in `docs/` and is published with GitHub Pages.
+
 ## Sound modes
 
 ViceTune plays the music itself, so its equaliser changes the real sound. Besides Winamp's presets it has three of its own: **Car Speakers** (fuller bass and clearer highs for small speakers), **Bass Boost** and **Club Night**. Pick them in the equaliser, or with the car radio's EQ key.

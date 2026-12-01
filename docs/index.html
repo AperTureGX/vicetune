@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViceTune — a neon Spotify player for Windows</title>
+<meta name="description" content="ViceTune is a light, native Spotify player for Windows with a working car radio, FM stations with DJ crossfades, karaoke lyrics, neon themes and a phone remote.">
+<meta property="og:title" content="ViceTune — a neon Spotify player for Windows">
+<meta property="og:description" content="A light, native Spotify player with a car radio, FM stations, karaoke lyrics and neon themes.">
+<meta property="og:image" content="media/vice-night.jpg">
+<link rel="icon" href="media/icon.png">
+<style>
+  :root {
+    --ink:#0b0714; --panel:#150c22; --line:#ffffff17; --text:#f6e9ff; --dim:#b39dcc;
+    --pink:#ff2bd6; --orange:#ff7a3d; --cyan:#19e3d6; --violet:#8a2be2;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--ink); color:var(--text); line-height:1.55;
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color:var(--cyan); }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 24px; }
+  nav { position:sticky; top:0; z-index:5; backdrop-filter:blur(12px); background:#0b0714cc; border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; align-items:center; gap:24px; height:60px; }
+  nav .logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; color:var(--text); text-decoration:none; }
+  nav .logo img { width:28px; height:28px; border-radius:7px; }
+  nav .links { margin-left:auto; display:flex; gap:20px; }
+  nav .links a { color:var(--dim); text-decoration:none; font-size:15px; }
+  nav .links a:hover { color:var(--text); }
+  @media (max-width:720px) { nav .links { display:none; } }
+
+  header.hero { position:relative; overflow:hidden; padding:84px 0 40px;
+    background: radial-gradient(70% 70% at 50% 0%, #4a0f5c 0%, transparent 70%),
+                linear-gradient(180deg, #1b0a2b 0%, var(--ink) 100%); }
+  .hero .sun { position:absolute; left:50%; top:210px; width:520px; height:520px; transform:translateX(-50%);
+    border-radius:50%; background:linear-gradient(180deg,#ffd166 0%, var(--orange) 45%, var(--pink) 100%);
+    filter:blur(1px); opacity:.22;
+    -webkit-mask: repeating-linear-gradient(180deg,#000 0 22px, transparent 22px 30px);
+            mask: repeating-linear-gradient(180deg,#000 0 22px, transparent 22px 30px); }
+  .hero .wrap { position:relative; text-align:center; }
+  .eyebrow { display:inline-block; font-size:13px; letter-spacing:.18em; font-weight:700; color:var(--cyan);
+    border:1px solid #19e3d655; border-radius:999px; padding:6px 14px; }
+  h1 { font-size: clamp(40px, 7vw, 76px); line-height:1.02; margin:22px 0 16px; letter-spacing:-.02em; }
+  h1 span { background:linear-gradient(90deg,var(--pink),var(--orange)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { font-size: clamp(17px, 2.1vw, 21px); color:var(--dim); max-width:720px; margin:0 auto; }
+  .cta { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin:34px 0 14px; }
+  .button { display:inline-flex; align-items:center; gap:10px; padding:15px 26px; border-radius:14px; font-weight:700;
+    text-decoration:none; font-size:17px; }
+  .button.primary { color:#fff; background:linear-gradient(135deg,var(--pink),var(--violet)); box-shadow:0 10px 40px #ff2bd655; }
+  .button.primary:hover { filter:brightness(1.1); }
+  .button.ghost { color:var(--text); border:1px solid var(--line); background:#ffffff08; }
+  .fine { color:var(--dim); font-size:14px; }
+  .shot { margin:48px auto 0; max-width:1000px; border-radius:16px; overflow:hidden; border:1px solid var(--line);
+    box-shadow: 0 30px 90px #000a, 0 0 0 1px #ff2bd622, 0 0 80px #ff2bd622; }
+  .shot img, .shot video { display:block; width:100%; height:auto; }
+
+  section { padding:84px 0; border-top:1px solid var(--line); }
+  h2 { font-size: clamp(30px, 4vw, 44px); line-height:1.1; margin:0 0 12px; letter-spacing:-.01em; }
+  .sub { color:var(--dim); font-size:18px; max-width:700px; margin:0 0 40px; }
+  .split { display:grid; grid-template-columns: 1.25fr 1fr; gap:44px; align-items:center; }
+  .split.flip { grid-template-columns: 1fr 1.25fr; }
+  .split.flip .media { order:2; }
+  @media (max-width:860px) { .split, .split.flip { grid-template-columns:1fr; } .split.flip .media { order:0; } }
+  .media { border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#000; }
+  .media img, .media video { display:block; width:100%; height:auto; }
+  .points { list-style:none; padding:0; margin:18px 0 0; display:grid; gap:14px; }
+  .points li { padding-left:28px; position:relative; color:#e9dcf7; }
+  .points li::before { content:""; position:absolute; left:4px; top:9px; width:10px; height:10px; border-radius:50%;
+    background:var(--pink); box-shadow:0 0 12px var(--pink); }
+  .points b { color:var(--text); }
+
+  .grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:20px; }
+  @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; }
+  .card h3 { margin:0 0 8px; font-size:19px; }
+  .card p { margin:0; color:var(--dim); }
+  .tall { display:grid; grid-template-columns: repeat(3, 1fr); gap:22px; align-items:start; }
+  @media (max-width:860px) { .tall { grid-template-columns:1fr; } }
+  .tall figure { margin:0; }
+  .tall img { width:100%; border-radius:14px; border:1px solid var(--line); display:block; }
+  .tall figcaption { color:var(--dim); font-size:15px; margin-top:10px; }
+
+  .stats { display:grid; grid-template-columns: repeat(3,1fr); gap:20px; margin:8px 0 30px; }
+  @media (max-width:760px) { .stats { grid-template-columns:1fr; } }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:24px; }
+  .stat .big { font-size:40px; font-weight:800; background:linear-gradient(90deg,var(--cyan),#7cf7ff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .stat p { margin:6px 0 0; color:var(--dim); }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+  th, td { text-align:left; padding:14px 18px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:600; font-size:14px; letter-spacing:.04em; }
+  tr:last-child td { border-bottom:none; }
+  td.vt { color:var(--cyan); font-weight:700; }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+  pre { background:#05030a; border:1px solid var(--line); border-radius:12px; padding:16px; overflow:auto; font-size:14px; color:#e5d8f5; }
+
+  .final { text-align:center; padding:100px 0;
+    background: radial-gradient(60% 80% at 50% 100%, #4a0f5c 0%, transparent 70%); }
+  footer { border-top:1px solid var(--line); padding:30px 0 50px; color:var(--dim); font-size:14px; }
+  footer .wrap { display:flex; gap:20px; flex-wrap:wrap; justify-content:space-between; }
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#"><img src="media/icon.png" alt="">ViceTune</a>
+  <div class="links"><a href="#radio">Car radio</a><a href="#karaoke">Karaoke</a><a href="#extras">Extras</a><a href="#light">Light</a><a href="https://github.com/AperTureGX/vicetune">GitHub</a></div>
+</div></nav>
+
+<header class="hero">
+  <div class="sun"></div>
+  <div class="wrap">
+    <span class="eyebrow">SPOTIFY, AFTER DARK</span>
+    <h1>Your music,<br><span>in neon.</span></h1>
+    <p class="lead">ViceTune is a light, native Spotify player for Windows. It has a car radio that works, FM stations with a DJ, karaoke lyrics, and themes that turn the whole app into a sunset drive.</p>
+    <div class="cta">
+      <a class="button primary" href="https://github.com/AperTureGX/vicetune/releases/latest">&#x2B07; Download for Windows</a>
+      <a class="button ghost" href="https://github.com/AperTureGX/vicetune">View on GitHub</a>
+    </div>
+    <p class="fine">Free. About 15 MB. Installs for your user only and keeps itself up to date. Needs a Spotify Premium account.</p>
+    <div class="shot"><img src="media/vice-night.jpg" alt="ViceTune in its Vice Night colours, with the neon skyline playing behind the player bar" width="1240" height="800"></div>
+  </div>
+</header>
+
+<section id="radio"><div class="wrap">
+  <div class="split">
+    <div class="media"><video src="media/car-radio.mp4" poster="media/car-radio.png" autoplay muted loop playsinline width="960" height="296"></video></div>
+    <div>
+      <h2>A car radio that works</h2>
+      <p class="sub" style="margin-bottom:0">One click turns ViceTune into a single-DIN head unit on your desktop: no frame, just the radio, at any size.</p>
+      <ul class="points">
+        <li><b>Six FM stations.</b> VICE 101.5, NEON 94.3, PALM 88.7, OCEAN 106.1, SUNSET 92.5 and NIGHT 99.9. Tune in and the dial sweeps through real static.</li>
+        <li><b>Stations that play themselves.</b> Synthwave, club, chill, summer, 80s and night drive, from your own playlists first.</li>
+        <li><b>A DJ between songs.</b> Station jingles and a voice that names the station, with the music ducked underneath. After dark the jingles change too.</li>
+        <li><b>DJ crossfades.</b> Each song blends into the next, extra smooth on the stations.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="karaoke"><div class="wrap">
+  <div class="split flip">
+    <div class="media"><img src="media/karaoke.jpg" alt="Karaoke mode: the line being sung lit in neon over a palm-lined sunset" width="1240" height="800" loading="lazy"></div>
+    <div>
+      <h2>Karaoke, in neon</h2>
+      <p class="sub" style="margin-bottom:0">The lyrics fill the screen in big neon letters over a moving sunset. The line being sung lights up from left to right as it is sung, with the next lines coming up below.</p>
+      <ul class="points">
+        <li><b>Synced lyrics</b>, timed line by line, and plain lyrics when that is all there is.</li>
+        <li><b>Four neon scenes</b> that move with the music: Vice Sunset, Neon Skyline, Ocean Drive and Neon Signs.</li>
+        <li><b>Neon themes</b> recolour the whole app: Vice Night, Sunset or Ocean, or let it follow the time of day.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="split">
+    <div class="media"><img src="media/dashboard.jpg" alt="Dashboard mode with a clock, big cover and extra-large buttons" width="1240" height="800" loading="lazy"></div>
+    <div>
+      <h2>Built for the car PC</h2>
+      <p class="sub" style="margin-bottom:0">Dashboard mode is a full-screen layout for a car PC or a tablet, with a clock, a big cover and buttons large enough to hit while the car is moving.</p>
+      <ul class="points">
+        <li><b>Phone remote.</b> Scan a QR code and your phone becomes a big remote with the six stations on it. There's no app to install.</li>
+        <li><b>Real sound modes.</b> Car Speakers, Bass Boost and Club Night change the actual sound, because ViceTune plays the music itself.</li>
+        <li><b>Windows media keys</b>, headphone buttons, the volume popup, the lock screen and taskbar buttons all work.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="extras"><div class="wrap">
+  <h2>Made to be shared</h2>
+  <p class="sub">One click turns what's playing, or your week, into a neon picture for Discord or Instagram. It's saved to Pictures and copied to the clipboard.</p>
+  <div class="tall">
+    <figure><img src="media/share-card.png" alt="A Now playing card with the song, artist and a neon sunset" loading="lazy"><figcaption><b>Now playing cards</b>: the song, its cover and the scene, sized for Instagram.</figcaption></figure>
+    <figure><img src="media/wrapped.png" alt="Vice Wrapped: week complete, hours listened, top songs and artists" loading="lazy"><figcaption><b>Vice Wrapped, any time</b>: your week as a mission-complete screen, with your rank, top songs and streak.</figcaption></figure>
+    <figure><img src="media/phone.png" alt="The phone remote, with big buttons and six FM stations" loading="lazy"><figcaption><b>The phone remote</b>: big buttons and the stations, on any phone on your Wi-Fi.</figcaption></figure>
+  </div>
+  <div class="grid" style="margin-top:28px">
+    <div class="card"><h3>Discord status</h3><p>"Listening to ViceTune" on your profile, with the song, the cover and the time left.</p></div>
+    <div class="card"><h3>Winamp inside</h3><p>A Winamp-style mini player with classic skins and MilkDrop visuals.</p></div>
+    <div class="card"><h3>Updates itself</h3><p>New versions download, get their signature checked and install in the background.</p></div>
+  </div>
+</div></section>
+
+<section id="light"><div class="wrap">
+  <h2>Light by design</h2>
+  <p class="sub">ViceTune is a native program, written in Rust, that draws its own interface. The official Spotify desktop app shows a web interface in an embedded copy of Chromium (<a href="https://engineering.atspotify.com/2021/4/building-the-future-of-our-desktop-apps">Spotify Engineering</a>), which carries a whole browser engine and its helper processes.</p>
+  <div class="stats">
+    <div class="stat"><div class="big">~15 MB</div><p>The whole installer.</p></div>
+    <div class="stat"><div class="big">Native</div><p>Written in Rust and drawn on the GPU, with no embedded browser.</p></div>
+    <div class="stat"><div class="big">0 admin</div><p>Installs for your user only and updates itself.</p></div>
+  </div>
+  <h3>Compare on your own PC</h3>
+  <p class="fine" style="font-size:16px">Numbers depend on the computer, so measure for yourself. This script starts each app, times how long its window takes to open, adds up the memory of all its processes and checks the disk space each one uses. Close both apps, then run:</p>
+  <pre>powershell -ExecutionPolicy Bypass -File compare-with-spotify.ps1 -Runs 3</pre>
+  <p class="fine" style="font-size:16px"><a href="https://github.com/AperTureGX/vicetune/blob/main/tools/compare-with-spotify.ps1">Get the script</a>. It prints a table like this one and saves it as <code>compare-results.md</code>:</p>
+  <table>
+    <tr><th></th><th>ViceTune</th><th>Spotify</th></tr>
+    <tr><td>Window open after</td><td class="vt">your result</td><td>your result</td></tr>
+    <tr><td>Memory (all processes)</td><td class="vt">your result</td><td>your result</td></tr>
+    <tr><td>Processes</td><td class="vt">your result</td><td>your result</td></tr>
+    <tr><td>Disk space</td><td class="vt">your result</td><td>your result</td></tr>
+  </table>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Turn it up.</h2>
+  <p class="lead" style="margin-bottom:30px">Download ViceTune, sign in with Spotify, and tune in to VICE 101.5.</p>
+  <a class="button primary" href="https://github.com/AperTureGX/vicetune/releases/latest">&#x2B07; Download for Windows</a>
+  <p class="fine" style="margin-top:16px">Windows may say "Windows protected your PC" the first time, because the app isn't code-signed. Choose <b>More info → Run anyway</b>.</p>
+</div></section>
+
+<footer><div class="wrap">
+  <span>Crafted by <a href="https://github.com/AperTureGX">AperTureGX</a>.</span>
+  <span>ViceTune is not affiliated with or endorsed by Spotify. Spotify is a trademark of Spotify AB.</span>
+</div></footer>
+</body>
+</html>

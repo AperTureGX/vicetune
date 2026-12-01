@@ -541,6 +541,19 @@ pub struct App {
     pub takeover_was_fullscreen: Option<bool>,
     /// The Discord status, started when first wanted.
     discord: Option<crate::discord::Discord>,
+    /// The car radio's station on air, and whether the next search match
+    /// should play shuffled (a station's mood playlist).
+    pub on_air: Option<crate::radio::OnAir>,
+    pub shuffle_search: bool,
+    /// The phone remote while it runs, why it could not start, and the
+    /// dialog with its QR code.
+    pub phone_remote: Option<crate::remote::Remote>,
+    pub remote_error: Option<String>,
+    pub show_remote: bool,
+    pub extra_view: Option<crate::ui::extras::ExtraView>,
+    pub capture: Option<crate::ui::extras::Capture>,
+    remote_published: Option<(Instant, String)>,
+    waker: Waker,
 
     pub auth: AuthStatus,
     pub user: Option<User>,
@@ -1302,6 +1315,15 @@ impl App {
             dashboard: false,
             takeover_was_fullscreen: None,
             discord: None,
+            on_air: None,
+            shuffle_search: false,
+            phone_remote: None,
+            remote_error: None,
+            show_remote: false,
+            extra_view: None,
+            capture: None,
+            remote_published: None,
+            waker: waker.clone(),
             storage_usage: crate::storage::Usage::default(),
             clearing_audio_cache: false,
             dirs,
@@ -4715,6 +4737,8 @@ impl App {
     fn tick(&mut self, ctx: &egui::Context) {
         self.poll_custom_themes(ctx);
         self.update_discord();
+        self.update_radio();
+        self.update_remote();
         // Time of day moves Auto from Ocean to Sunset to Vice Night.
         if self.settings.vice_theme == crate::settings::ViceTheme::Auto
             && self.vice_theme_shown != self.vice_theme_now()
@@ -5820,6 +5844,188 @@ impl App {
 
     /// The palette file's colours to show while the system is `dark` or
     /// light, `None` for ViceTune's own Light or Dark.
+    /// Tunes to station `n` (1 to 6) from anywhere (the phone remote): its
+    /// preset if one is stored, else its mood, with a burst of static.
+    pub fn start_station(&mut self, station: usize) {
+        let preset = self.settings.car_presets.get(station).cloned().flatten();
+        crate::sink::play_static(900);
+        match preset {
+            Some(preset) => {
+                self.actions.push(Action::PlayContext {
+                    uri: preset.uri.clone(),
+                    offset_uri: None,
+                    offset_index: None,
+                });
+                self.tune_in(station, Some(preset.uri));
+            }
+            None => self.play_station_mood(station),
+        }
+    }
+
+    /// Plays a station's own sound: the library playlist that matches its
+    /// mood, or the best Spotify playlist for it, shuffled.
+    pub fn play_station_mood(&mut self, station: usize) {
+        let info = &crate::radio::STATIONS[station];
+        let mine = self.library.playlists.get().and_then(|playlists| {
+            crate::radio::library_match(
+                info,
+                playlists.iter().map(|playlist| (playlist.uri.as_str(), playlist.name.as_str())),
+            )
+        });
+        match mine {
+            Some(uri) => {
+                self.actions.push(Action::ShufflePlay(uri.clone()));
+                self.tune_in(station, Some(uri));
+            }
+            None => {
+                self.shuffle_search = true;
+                self.actions.push(Action::PlaySearch {
+                    kind: "playlist".into(),
+                    query: info.mood.into(),
+                });
+                self.tune_in(station, None);
+            }
+        }
+    }
+
+    /// Runs the phone remote while it is on: publishes the song to it and
+    /// carries out what phones ask.
+    fn update_remote(&mut self) {
+        if cfg!(test) {
+            return;
+        }
+        if !self.settings.remote_enabled {
+            self.phone_remote = None;
+            self.remote_error = None;
+            return;
+        }
+        if self.phone_remote.is_none() && self.remote_error.is_none() {
+            if self.settings.remote_token.len() < 8 {
+                self.settings.remote_token = crate::remote::new_token();
+                self.actions.push(Action::SettingsChanged);
+            }
+            let waker = self.waker.clone();
+            match crate::remote::Remote::start(&self.settings.remote_token, move || waker.wake()) {
+                Ok(remote) => self.phone_remote = Some(remote),
+                Err(error) => self.remote_error = Some(error.to_string()),
+            }
+        }
+        let Some(commands) = self.phone_remote.as_ref().map(crate::remote::Remote::commands) else {
+            return;
+        };
+        for command in commands {
+            use crate::remote::Command;
+            match command {
+                Command::TogglePlay => self.actions.push(Action::TogglePlay),
+                Command::Next => self.actions.push(Action::Next),
+                Command::Previous => self.actions.push(Action::Previous),
+                Command::VolumeUp => self.actions.push(Action::VolumeBy(8)),
+                Command::VolumeDown => self.actions.push(Action::VolumeBy(-8)),
+                Command::Shuffle => self.actions.push(Action::ToggleShuffle),
+                Command::Like => {
+                    if let Some(now) = self.now_playing().filter(|now| !now.is_episode) {
+                        self.actions.push(Action::ToggleSaved(now.uri));
+                    }
+                }
+                Command::Station(n) => self.start_station(usize::from(n) - 1),
+            }
+        }
+        let now = self.now_playing();
+        let station = self.on_air.as_ref().map(|on_air| on_air.station);
+        let state = serde_json::json!({
+            "title": now.as_ref().map(|now| now.title.clone()),
+            "artist": now.as_ref().map(|now| now.subtitle.clone()),
+            "art": now.as_ref().and_then(|now| now.art_url.clone().or(now.art_small.clone())),
+            "playing": now.as_ref().is_some_and(|now| now.playing),
+            "position": now.as_ref().map_or(0, |now| now.position_ms),
+            "duration": now.as_ref().map_or(0, |now| now.duration_ms),
+            "volume": now.as_ref().map(|now| now.volume_percent),
+            "shuffle": now.as_ref().is_some_and(|now| now.shuffle),
+            "liked": now.as_ref().and_then(|now| self.is_saved(&now.uri)).unwrap_or(false),
+            "station": station.map(|index| {
+                let info = &crate::radio::STATIONS[index];
+                format!("{} {:.1}", info.name, info.freq)
+            }),
+            "station_index": station,
+        })
+        .to_string();
+        let due = self.remote_published.as_ref().is_none_or(|(at, last)| {
+            *last != state && at.elapsed() > Duration::from_millis(400)
+        });
+        if due && let Some(remote) = &self.phone_remote {
+            remote.publish(state.clone());
+            self.remote_published = Some((Instant::now(), state));
+        }
+    }
+
+    /// Puts a car radio station on air: its idents start once it plays.
+    pub fn tune_in(&mut self, station: usize, context: Option<String>) {
+        let night = crate::radio::is_night(crate::util::local_hour());
+        let cache = crate::radio::voice_cache(&self.dirs.cache);
+        for variant in 0..3 {
+            crate::radio::prepare_voice(&cache, station, night, variant);
+        }
+        self.on_air = Some(crate::radio::OnAir::new(station, context));
+    }
+
+    /// The radio between songs: the crossfade plan for the sink, the station
+    /// on air staying on air while its music plays, and its idents.
+    fn update_radio(&mut self) {
+        let now = self.now_playing();
+        // A station stays on air while its playlist plays; anything else
+        // the listener plays takes it off.
+        if let Some(on_air) = &self.on_air
+            && on_air.since.elapsed() > Duration::from_secs(8)
+        {
+            let context = self.playing_context_uri();
+            let off = match (&on_air.context, &context) {
+                (Some(station), Some(playing)) => station != playing,
+                (None, _) => on_air.since.elapsed() > Duration::from_secs(20),
+                _ => false,
+            };
+            if off {
+                self.on_air = None;
+            }
+        }
+        let local = now.as_ref().is_some_and(|now| now.local);
+        let length = match (&self.on_air, self.settings.crossfade_secs) {
+            (Some(_), _) => 9,
+            (None, secs) => secs,
+        };
+        let plan = now
+            .as_ref()
+            .filter(|now| {
+                local && length > 0 && now.playing && !now.loading && !now.is_episode
+                    && now.duration_ms > u32::from(length) * 3000
+            })
+            .map(|now| crate::sink::CrossfadePlan {
+                ends_at: Instant::now()
+                    + Duration::from_millis(u64::from(now.duration_ms.saturating_sub(now.position_ms))),
+                length: Duration::from_secs(u64::from(length)),
+            });
+        crate::sink::plan_crossfade(plan);
+        let Some(on_air) = &mut self.on_air else {
+            return;
+        };
+        if let Some(now) = &now {
+            on_air.track_changed(&now.uri);
+        }
+        let playing_here = now.as_ref().is_some_and(|now| now.playing && now.local);
+        if let Some(at) = on_air.ident_at
+            && Instant::now() >= at
+        {
+            on_air.ident_at = None;
+            if playing_here {
+                let night = crate::radio::is_night(crate::util::local_hour());
+                let variant = on_air.changes / 3;
+                crate::radio::play_ident(on_air.station, night, variant);
+                // Ready the next one.
+                let cache = crate::radio::voice_cache(&self.dirs.cache);
+                crate::radio::prepare_voice(&cache, on_air.station, night, variant + 1);
+            }
+        }
+    }
+
     /// Keeps the Discord status on the song playing, cleared while paused
     /// or when turned off.
     fn update_discord(&mut self) {
@@ -13083,7 +13289,14 @@ impl App {
             }
             Action::PlaySearchMatch { uri, serial } => {
                 if serial == self.play_search_serial {
-                    self.play_request(PlayRequest::context(uri), false);
+                    let shuffle = std::mem::take(&mut self.shuffle_search);
+                    if shuffle
+                        && let Some(on_air) = &mut self.on_air
+                        && on_air.context.is_none()
+                    {
+                        on_air.context = Some(uri.clone());
+                    }
+                    self.play_request(PlayRequest::context(uri), shuffle);
                 }
             }
             Action::PlayUris { uris, index } => {
@@ -14055,6 +14268,24 @@ impl App {
                 }
                 self.takeover_fullscreen(ctx);
             }
+            Action::OpenShareCard => {
+                self.karaoke = false;
+                self.dashboard = false;
+                self.takeover_fullscreen(ctx);
+                self.extra_view = Some(crate::ui::extras::ExtraView::Share);
+            }
+            Action::OpenWrapped => {
+                self.karaoke = false;
+                self.dashboard = false;
+                self.takeover_fullscreen(ctx);
+                let recap = crate::wrapped::recap(
+                    self.plays.plays(),
+                    jiff::Timestamp::now(),
+                    &jiff::tz::TimeZone::system(),
+                );
+                self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap));
+            }
+            Action::ShowPhoneRemote => self.show_remote = true,
             Action::SetViceTheme(choice) => {
                 self.settings.vice_theme = choice;
                 if let Some(scene) = self.vice_theme_now().scene() {

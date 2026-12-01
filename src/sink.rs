@@ -444,7 +444,9 @@ impl Iterator for TransitionSource {
         if self.channel == 0 {
             // Both step every frame. They are independent ramps that happen
             // to share a signal, so a skip during a pause rides them at once.
-            self.gain = self.interrupt.next_gain() * self.transport.next_gain();
+            self.gain = self.interrupt.next_gain()
+                * self.transport.next_gain()
+                * duck_gain(self.inner.sample_rate() as u32);
             self.remaining = self.remaining.saturating_sub(1);
             self.queued.consumed.fetch_add(1, Ordering::Relaxed);
         }
@@ -490,6 +492,10 @@ pub struct RodioSink {
     buffer_ms: u32,
     control: Arc<AudioControl>,
     open: Opener,
+    /// A crossfade waiting for the next song's start.
+    gathering: Option<Gathering>,
+    /// The end the last crossfade was for, so one song blends only once.
+    blended: Option<Instant>,
 }
 
 struct Output {
@@ -548,6 +554,29 @@ impl Underruns {
 }
 
 impl Output {
+    /// Queues interleaved samples at the output's rate behind the music.
+    fn append(&mut self, samples: Vec<f32>) {
+        if samples.is_empty() {
+            return;
+        }
+        let frames = (samples.len() / NUM_CHANNELS as usize) as u32;
+        let source = rodio::buffer::SamplesBuffer::new(
+            NUM_CHANNELS as rodio::ChannelCount,
+            self.sample_rate as rodio::SampleRate,
+            samples,
+        );
+        self.queued
+            .appended
+            .fetch_add(u64::from(frames), Ordering::Relaxed);
+        self.sink.append(TransitionSource::new(
+            source,
+            Arc::clone(&self.envelope),
+            Arc::clone(&self.transport),
+            Arc::clone(&self.queued),
+            frames,
+        ));
+    }
+
     fn failed(&self) -> bool {
         self.device.failed()
     }
@@ -651,6 +680,108 @@ pub fn play_static(duration_ms: u32) -> bool {
         static_samples(rate, channels, duration_ms),
     ));
     true
+}
+
+/// Plays ViceTune's own sound (a station ident) over the music, already at
+/// the output's rate and interleaved for its channels: see [`effects_format`].
+pub fn play_clip(samples: Vec<f32>) -> bool {
+    let Some((mixer, rate, channels)) = EFFECTS.lock().unwrap_or_else(PoisonError::into_inner).clone() else {
+        return false;
+    };
+    mixer.add(rodio::buffer::SamplesBuffer::new(
+        channels as rodio::ChannelCount,
+        rate as rodio::SampleRate,
+        samples,
+    ));
+    true
+}
+
+/// The open output's sample rate and channel count, for [`play_clip`].
+pub fn effects_format() -> Option<(u32, u16)> {
+    EFFECTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_ref()
+        .map(|(_, rate, channels)| (*rate, *channels))
+}
+
+/// How loud the music plays under a station voice: the radio DJ's duck.
+/// A fixed point fraction of [`SCALE`], moved a little each frame.
+static DUCK_TARGET: AtomicU32 = AtomicU32::new(SCALE);
+static DUCK_LEVEL: AtomicU32 = AtomicU32::new(SCALE);
+
+/// Lowers the music to `level` (0 to 1) for a voice, or back up with 1.
+pub fn duck(level: f32) {
+    DUCK_TARGET.store((level.clamp(0.0, 1.0) * SCALE as f32) as u32, Ordering::Relaxed);
+}
+
+/// This frame's duck gain, moving toward the target over about a third of
+/// a second.
+fn duck_gain(sample_rate: u32) -> f32 {
+    let level = DUCK_LEVEL.load(Ordering::Relaxed);
+    let target = DUCK_TARGET.load(Ordering::Relaxed);
+    if level != target {
+        let step = step_over(fade_frames(sample_rate, Duration::from_millis(320)));
+        let next = if level < target {
+            level.saturating_add(step).min(target)
+        } else {
+            level.saturating_sub(step).max(target)
+        };
+        DUCK_LEVEL.store(next, Ordering::Relaxed);
+    }
+    level as f32 / SCALE as f32
+}
+
+/// When the song playing here ends, and how long to blend it into the next:
+/// set by the app while it plays, so the sink can start a DJ crossfade.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrossfadePlan {
+    pub ends_at: Instant,
+    pub length: Duration,
+}
+
+static CROSSFADE: Mutex<Option<CrossfadePlan>> = Mutex::new(None);
+
+/// Plans the next crossfade, or none (off, paused, or a podcast).
+pub fn plan_crossfade(plan: Option<CrossfadePlan>) {
+    *CROSSFADE.lock().unwrap_or_else(PoisonError::into_inner) = plan;
+}
+
+fn crossfade_plan() -> Option<CrossfadePlan> {
+    *CROSSFADE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How much sound to keep queued in the seconds before a crossfade, so the
+/// decoder can read the end of this song and the start of the next while
+/// what is queued plays.
+const CROSSFADE_QUEUE: Duration = Duration::from_millis(1500);
+
+/// A crossfade being gathered: the end of one song, then the start of the
+/// next, kept back from the output until both are here to be blended.
+struct Gathering {
+    /// The song that is ending, its last frames, interleaved.
+    tail_frames: usize,
+    samples: Vec<f32>,
+    started: Instant,
+}
+
+/// Blends the end of one song into the start of the next: an equal-power
+/// crossfade over `tail_frames`, the first song falling as the second rises.
+/// `samples` holds the tail, then at least as much of the next song.
+fn blend(samples: &[f32], tail_frames: usize, channels: usize) -> Vec<f32> {
+    let overlap = tail_frames * channels;
+    let (tail, head) = samples.split_at(overlap.min(samples.len()));
+    let mut out = Vec::with_capacity(head.len());
+    for (index, sample) in head.iter().enumerate() {
+        if index < tail.len() {
+            let t = (index / channels) as f32 / tail_frames.max(1) as f32;
+            let angle = t * std::f32::consts::FRAC_PI_2;
+            out.push(tail[index] * angle.cos() + sample * angle.sin());
+        } else {
+            out.push(*sample);
+        }
+    }
+    out
 }
 
 /// The static itself, interleaved for `channels`.
@@ -783,6 +914,8 @@ impl RodioSink {
             buffer_ms,
             control,
             open: open_output,
+            gathering: None,
+            blended: None,
         }
     }
 
@@ -867,6 +1000,12 @@ impl Sink for RodioSink {
 
     /// Never fails: librespot exits the process when a sink cannot stop.
     fn stop(&mut self) -> SinkResult<()> {
+        // The context ended, or Pause: what was gathered plays as it was.
+        if let Some(gathering) = self.gathering.take()
+            && let Some(output) = &mut self.output
+        {
+            output.append(gathering.samples);
+        }
         if let Some(output) = &mut self.output {
             // The drain below plays the queue out, so the ramp is cut to
             // what is in it. During steady playback that is the whole
@@ -907,6 +1046,8 @@ impl Sink for RodioSink {
         if self.control.take_reset()
             && let Some(output) = &mut self.output
         {
+            // A skip or seek: the song being blended is gone.
+            self.gathering = None;
             let sink = Arc::new(rodio::Sink::connect_new(&output.mixer));
             let envelope = Envelope::rising(output.sample_rate, INTERRUPT_FADE);
             self.control.register(&sink, Arc::clone(&envelope));
@@ -938,23 +1079,49 @@ impl Sink for RodioSink {
             log::warn!("audio queue ran dry; next packet arrived after {late_ms} ms");
         }
         output.transport.fade_in();
-        let frames = (samples.len() / NUM_CHANNELS as usize) as u32;
-        let source = rodio::buffer::SamplesBuffer::new(
-            NUM_CHANNELS as rodio::ChannelCount,
-            output.sample_rate as rodio::SampleRate,
-            samples,
-        );
-        output
-            .queued
-            .appended
-            .fetch_add(u64::from(frames), Ordering::Relaxed);
-        output.sink.append(TransitionSource::new(
-            source,
-            Arc::clone(&output.envelope),
-            Arc::clone(&output.transport),
-            Arc::clone(&output.queued),
-            frames,
-        ));
+        let channels = NUM_CHANNELS as usize;
+        let rate = u64::from(output.sample_rate);
+        let queued_for = Duration::from_millis(output.queued.frames() * 1000 / rate.max(1));
+        let plan = crossfade_plan();
+        // DJ crossfade: when what is being written reaches the last seconds
+        // of the song, keep them back, read on into the next song, and blend
+        // the two before they are queued.
+        let mut samples = Some(samples);
+        if let Some(mut gathering) = self.gathering.take() {
+            gathering.samples.extend(samples.take().unwrap_or_default());
+            let ready = gathering.samples.len() >= gathering.tail_frames * 2 * channels;
+            // Never let the output run dry waiting: play what is here as it is.
+            let starving = queued_for < Duration::from_millis(120)
+                || gathering.started.elapsed() > Duration::from_secs(4);
+            if ready {
+                output.append(blend(&gathering.samples, gathering.tail_frames, channels));
+            } else if starving {
+                log::debug!("crossfade gave up waiting for the next song");
+                output.append(gathering.samples);
+            } else {
+                self.gathering = Some(gathering);
+            }
+        } else if let Some(plan) = plan
+            && !plan.length.is_zero()
+            && self
+                .blended
+                .is_none_or(|blended| blended.max(plan.ends_at) - blended.min(plan.ends_at) > Duration::from_secs(3))
+        {
+            let written_until = now + queued_for;
+            let left = plan.ends_at.saturating_duration_since(written_until);
+            if plan.ends_at > written_until && left <= plan.length && left >= Duration::from_millis(800) {
+                self.blended = Some(plan.ends_at);
+                let tail_frames = (left.as_millis() as u64 * rate / 1000) as usize;
+                self.gathering = Some(Gathering {
+                    tail_frames,
+                    samples: samples.take().unwrap_or_default(),
+                    started: now,
+                });
+            }
+        }
+        if let Some(samples) = samples {
+            output.append(samples);
+        }
         output.fed = true;
         output.last_write = Some(now);
         // Let rodio drain a little; without this the whole track would be
@@ -963,7 +1130,20 @@ impl Sink for RodioSink {
         let refill = u64::from(output.sample_rate) * REFILL.as_millis() as u64 / 1_000;
         let control = Arc::clone(&self.control);
         let _busy = control.busy();
-        while queue_is_full(output.queued.frames(), output.sample_rate) {
+        if self.gathering.is_some() {
+            // Gathering: read on as fast as the decoder can.
+            self.apply_volume();
+            return Ok(());
+        }
+        let ahead = match plan {
+            Some(plan) if !plan.length.is_zero()
+                && plan.ends_at.saturating_duration_since(now) < plan.length + Duration::from_secs(4) =>
+            {
+                CROSSFADE_QUEUE
+            }
+            _ => QUEUE_AHEAD,
+        };
+        while queue_is_full_for(output.queued.frames(), output.sample_rate, ahead) {
             // Headphones that connect, a new default output, a device that
             // went away or a stream that stopped asking for sound: the
             // output moves to the one to use now and the music carries on.
@@ -980,7 +1160,7 @@ impl Sink for RodioSink {
                     return Err(SinkError::OnWrite(message));
                 }
             }
-            if !queue_is_full(output.queued.frames(), output.sample_rate) {
+            if !queue_is_full_for(output.queued.frames(), output.sample_rate, ahead) {
                 break;
             }
             output.queued.wait_for_room(refill);
@@ -992,8 +1172,13 @@ impl Sink for RodioSink {
 
 /// Whether `write` has queued `QUEUE_AHEAD` of sound at `sample_rate` and
 /// waits for rodio to play some before taking the next packet.
+#[cfg_attr(not(test), allow(dead_code))]
 fn queue_is_full(queued_frames: u64, sample_rate: u32) -> bool {
-    queued_frames > u64::from(sample_rate) * QUEUE_AHEAD.as_millis() as u64 / 1_000
+    queue_is_full_for(queued_frames, sample_rate, QUEUE_AHEAD)
+}
+
+fn queue_is_full_for(queued_frames: u64, sample_rate: u32, ahead: Duration) -> bool {
+    queued_frames > u64::from(sample_rate) * ahead.as_millis() as u64 / 1_000
 }
 
 /// What a saved `audio_device` opens, among the outputs listed now.
@@ -1915,5 +2100,30 @@ mod static_tests {
         assert!(samples.iter().all(|sample| sample.abs() <= 0.8));
         assert!(samples.iter().any(|sample| sample.abs() > 0.05), "audible");
         assert!(samples[samples.len() - 2].abs() < 0.01, "fades to nothing");
+    }
+}
+
+#[cfg(test)]
+mod crossfade_tests {
+    use super::*;
+
+    #[test]
+    fn the_blend_falls_one_song_as_it_raises_the_next() {
+        // Two frames of stereo tail at 1.0, then four frames of the next
+        // song at 0.5.
+        let mut samples = vec![1.0; 2 * 2];
+        samples.extend(vec![0.5; 4 * 2]);
+        let out = blend(&samples, 2, 2);
+        assert_eq!(out.len(), 4 * 2, "the overlap shortens by the tail");
+        assert!((out[0] - 1.0).abs() < 1e-6, "starts on the old song");
+        let half = std::f32::consts::FRAC_PI_4;
+        assert!((out[2] - (half.cos() + 0.5 * half.sin())).abs() < 1e-5, "equal-power blend");
+        assert_eq!(out[4], 0.5, "then the new song alone");
+    }
+
+    #[test]
+    fn a_deeper_queue_before_a_crossfade() {
+        assert!(!queue_is_full_for(44_100, 44_100, CROSSFADE_QUEUE));
+        assert!(queue_is_full_for(44_100, 44_100, QUEUE_AHEAD));
     }
 }

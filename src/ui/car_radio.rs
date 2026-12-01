@@ -79,14 +79,18 @@ const RAINBOW: usize = 6;
 const DIMS: [f32; 3] = [1.0, 0.6, 0.3];
 
 /// Presets 1 to 6 are FM stations; recalling one tunes the dial to it.
-const STATIONS: [(&str, f32); 6] = [
-    ("VICE", 101.5),
-    ("NEON", 94.3),
-    ("PALM", 88.7),
-    ("OCEAN", 106.1),
-    ("SUNSET", 92.5),
-    ("NIGHT", 99.9),
-];
+/// Each has a name and frequency (and a mood, in `crate::radio`).
+const STATIONS: [(&str, f32); 6] = {
+    let all = &crate::radio::STATIONS;
+    [
+        (all[0].name, all[0].freq),
+        (all[1].name, all[1].freq),
+        (all[2].name, all[2].freq),
+        (all[3].name, all[3].freq),
+        (all[4].name, all[4].freq),
+        (all[5].name, all[5].freq),
+    ]
+};
 /// How long the dial takes to settle on a station; the music starts part
 /// of the way through, under the static.
 const TUNE: Duration = Duration::from_millis(1100);
@@ -1009,7 +1013,12 @@ fn recall_preset(app: &mut App, car: &mut CarState, n: u8) {
         from: car.freq,
         to: freq,
         start: Instant::now(),
-        label: preset.as_ref().map_or_else(|| "NO PRESET".to_owned(), |preset| preset.name.clone()),
+        // An empty preset is the station's own sound: the listener's
+        // playlist that matches its mood, or Spotify's.
+        label: preset.as_ref().map_or_else(
+            || crate::radio::STATIONS[station].mood.to_uppercase(),
+            |preset| preset.name.clone(),
+        ),
         uri: preset.map(|preset| preset.uri),
         station,
         played: false,
@@ -1026,8 +1035,13 @@ fn advance_tuning(app: &mut App, car: &mut CarState) {
     let elapsed = tuning.start.elapsed();
     if !tuning.played && elapsed >= TUNE_PLAY {
         tuning.played = true;
-        if let Some(uri) = tuning.uri.clone() {
-            play_context(app, uri);
+        let station = tuning.station;
+        match tuning.uri.clone() {
+            Some(uri) => {
+                play_context(app, uri.clone());
+                app.tune_in(station, Some(uri));
+            }
+            None => app.play_station_mood(station),
         }
     }
     if elapsed >= TUNE {

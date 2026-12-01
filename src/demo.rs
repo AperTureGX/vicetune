@@ -1838,6 +1838,40 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             }
             // Full screen lyrics with MilkDrop behind them, on whatever is
             // in the demo's presets folder.
+            "share" | "wrapped" | "remote" => {
+                app.winamp.demo_sounding = true;
+                play_here(app);
+                app.local.playback = crate::player::Playback::Playing;
+                if let Some(now) = app.now_playing() {
+                    let base = crate::history::played_track(&now);
+                    let songs = [
+                        ("Rosewood", "Bonobo", 9), ("Kerala", "Bonobo", 7), ("Nightcall", "Kavinsky", 6),
+                        ("Midnight City", "M83", 5), ("Turbo Killer", "Carpenter Brut", 4), ("Sunset Lover", "Petit Biscuit", 3),
+                    ];
+                    let now_at = jiff::Timestamp::now();
+                    let mut minutes = 0i64;
+                    for (song, artist, times) in songs {
+                        for _ in 0..times {
+                            let mut track = base.clone();
+                            track.name = song.into();
+                            track.uri = format!("spotify:track:demo-{song}");
+                            if let Some(first) = track.artists.first_mut() {
+                                first.name = artist.into();
+                            }
+                            minutes += 290;
+                            app.plays.record(track, now_at - jiff::SignedDuration::from_mins(minutes));
+                        }
+                    }
+                }
+                match surface {
+                    "share" => app.actions.push(crate::model::Action::OpenShareCard),
+                    "wrapped" => app.actions.push(crate::model::Action::OpenWrapped),
+                    _ => {
+                        app.settings.remote_enabled = true;
+                        app.actions.push(crate::model::Action::ShowPhoneRemote);
+                    }
+                }
+            }
             // ViceTune's full-window modes, playing here.
             "karaoke" | "dashboard" => {
                 app.lyrics = Loadable::Loaded(Some(sample_lyrics()));

@@ -621,7 +621,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     ICON_BUTTON_ICON,
                     palette.secondary,
                     palette.text,
-                    &gettext(locale, "Car radio, dashboard and karaoke"),
+                    &gettext(locale, "ViceTune extras"),
                 );
                 egui::Popup::menu(&car)
                     .width(250.0)
@@ -656,6 +656,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                 Action::SetKaraoke(true),
                             ),
                         ];
+                        let items = items.into_iter().chain([
+                            (Icon::Share, gettext(locale, "Share now playing").to_string(), Action::OpenShareCard),
+                            (Icon::Trophy, gettext(locale, "Vice Wrapped").to_string(), Action::OpenWrapped),
+                            (Icon::Smartphone, gettext(locale, "Phone remote").to_string(), Action::ShowPhoneRemote),
+                        ]);
                         for (icon, label, action) in items {
                             if super::widgets::menu_item(ui, &palette, Some(icon), &label) {
                                 app.actions.push(action);
