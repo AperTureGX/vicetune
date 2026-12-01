@@ -20,6 +20,8 @@ pub mod wrapped;
 pub mod mix;
 pub mod tempo;
 pub mod dj;
+#[cfg(target_os = "ios")]
+pub mod ios;
 pub mod device_history;
 pub mod emoji;
 pub mod eq;

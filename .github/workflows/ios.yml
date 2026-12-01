@@ -1,7 +1,8 @@
 name: Build ViceTune for iPhone
 
-# Builds ViceTune for iPhone (arm64) on macOS. Until the iPhone port
-# compiles, this checks every crate and reports all errors at once.
+# Builds ViceTune for iPhone (arm64) on macOS and publishes an unsigned
+# ViceTune.ipa as a pre-release. Sideloadly or AltStore signs it with the
+# installer's own Apple ID when it is installed.
 on:
   push:
     branches: [ios]
@@ -16,6 +17,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: never
+  IPHONEOS_DEPLOYMENT_TARGET: "15.0"
 
 jobs:
   ios:
@@ -33,6 +35,37 @@ jobs:
         with:
           key: ios
 
+      # Every error at once, before the slower release build.
       - name: Check every crate for iPhone
-        run: cargo check --target aarch64-apple-ios --no-default-features --keep-going --message-format short 2>&1 | tee check.log; exit ${PIPESTATUS[0]}
         shell: bash
+        run: cargo check --target aarch64-apple-ios --no-default-features --keep-going --message-format short 2>&1 | tee check.log; exit ${PIPESTATUS[0]}
+
+      - name: Build
+        run: cargo build --release --target aarch64-apple-ios --no-default-features
+
+      - name: Package ViceTune.ipa
+        id: package
+        shell: bash
+        run: |
+          version="1.0.${{ github.run_number }}"
+          app=Payload/ViceTune.app
+          mkdir -p "$app"
+          cp target/aarch64-apple-ios/release/vicetune "$app/vicetune"
+          sed "s/VERSION/$version/g" packaging/ios/Info.plist > "$app/Info.plist"
+          plutil -convert binary1 "$app/Info.plist"
+          cp packaging/ios/AppIcon60x60@2x.png packaging/ios/AppIcon60x60@3x.png "$app/"
+          printf 'APPL????' > "$app/PkgInfo"
+          zip -qr ViceTune.ipa Payload
+          ls -l ViceTune.ipa
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the iPhone preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="ios-v${{ steps.package.outputs.version }}"
+          gh release create "$tag" ViceTune.ipa \
+            --prerelease --target "${{ github.sha }}" \
+            --title "ViceTune for iPhone ${{ steps.package.outputs.version }} (preview)" \
+            --notes "Unsigned iPhone build. Install it with Sideloadly or AltStore from your Windows PC, which signs it with your Apple ID. See README: ViceTune on iPhone."

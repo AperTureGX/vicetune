@@ -34,7 +34,7 @@ keyring-core = "1"
 # The whole UI. glow keeps the binary and the dependency tree small; wgpu is
 # not needed for a 2D music client.
 # AccessKit connects egui's control names, states, and actions to native screen readers.
-eframe = { version = "0.36.2", default-features = false, features = ["accesskit", "glow", "default_fonts", "links", "wayland", "x11", "persistence"] }
+eframe = { version = "0.36.2", default-features = false, features = ["accesskit", "default_fonts", "links", "persistence"] }
 egui = "0.36.2"
 egui_extras = { version = "0.36.2", features = ["image", "svg"] }
 # The shared foundation of ViceTune, ZapFast, RekordFlash and TonePush
@@ -217,6 +217,17 @@ aes = "0.8"
 ctr = "0.9"
 qrcode = { version = "0.14", default-features = false }
 bzip2 = "0.6"
+
+# The desktop draws with OpenGL; iPhone with Metal, through wgpu.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+eframe = { version = "0.36.2", default-features = false, features = ["glow", "wayland", "x11"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+eframe = { version = "0.36.2", default-features = false, features = ["wgpu"] }
+# The audio session and the screen's safe area (src/ios.rs).
+objc2 = "0.6"
+# Sign-ins in the iOS Keychain.
+apple-native-keyring-store = { version = "1.0.2", features = ["protected"] }
 
 [target.'cfg(unix)'.dependencies]
 # Tells a Soloist that has fully exited from one still dying (`soloist/mod.rs`).
