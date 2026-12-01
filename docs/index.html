@@ -182,27 +182,29 @@
 
   /* ---------- motion ---------- */
   .intro { display:none; }
-  .js .intro { position:fixed; inset:0; z-index:50; display:grid; place-items:center; background:#0b0714;
-    transition:opacity .9s cubic-bezier(.4,0,.2,1), visibility 0s linear .9s; }
-  .js .intro::before { content:""; position:absolute; left:50%; top:50%; width:620px; height:620px; translate:-50% -50%;
-    border-radius:50%; background:radial-gradient(closest-side, #ff3d7f2e, #7a2a7814 55%, transparent);
-    opacity:0; animation:glow 2.4s ease-out .2s forwards; }
+  .js .intro { position:fixed; inset:0; z-index:50; display:grid; place-items:center; background:#0b0714; overflow:hidden;
+    transition:opacity 1.1s cubic-bezier(.4,0,.2,1), visibility 0s linear 1.1s; }
+  .intro-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0;
+    animation:fadein 1.2s ease-out .05s forwards; }
+  .intro.no-gl .intro-canvas { display:none; }
+  .intro.no-gl::before { content:""; position:absolute; left:50%; top:50%; width:620px; height:620px; translate:-50% -50%;
+    border-radius:50%; background:radial-gradient(closest-side, #ff3d7f2e, #7a2a7814 55%, transparent); }
   .intro-lockup { position:relative; display:flex; flex-direction:column; align-items:center; gap:26px; }
   .intro svg { width:132px; height:132px; overflow:visible; }
-  .intro .fork { stroke-dasharray:1; stroke-dashoffset:1; animation:draw 1.1s cubic-bezier(.65,0,.35,1) .25s forwards; }
+  .intro .fork { stroke-dasharray:1; stroke-dashoffset:1; animation:draw 1.1s cubic-bezier(.65,0,.35,1) 2.1s forwards; }
   .intro .wave { opacity:0; transform-origin:512px 380px; animation:ripple 1s cubic-bezier(.2,.7,.2,1) forwards; }
-  .intro .w1 { animation-delay:1.05s; } .intro .w2 { animation-delay:1.2s; }
+  .intro .w1 { animation-delay:2.9s; } .intro .w2 { animation-delay:3.05s; }
   .intro-word { font-family:var(--display); font-weight:800; font-size:clamp(34px, 6vw, 52px); letter-spacing:-.02em;
     display:flex; line-height:1; }
   .intro-word span { display:inline-block; opacity:0; transform:translateY(14px); filter:blur(6px);
-    animation:letter .8s cubic-bezier(.2,.7,.2,1) forwards; animation-delay:calc(1.15s + var(--i) * 55ms); }
+    animation:letter .8s cubic-bezier(.2,.7,.2,1) forwards; animation-delay:calc(2.35s + var(--i) * 60ms); }
   .intro-word .t { color:var(--pink); text-shadow:0 0 22px #ff3d7f88; }
   .intro-done .intro { opacity:0; visibility:hidden; }
   .intro-done .intro-lockup { transform:translateY(-10px) scale(.98); transition:transform .9s cubic-bezier(.4,0,.2,1); }
   @keyframes draw { to { stroke-dashoffset:0; } }
   @keyframes ripple { from { opacity:0; transform:scale(.7); } to { opacity:var(--o,1); transform:scale(1); } }
   @keyframes letter { to { opacity:1; transform:none; filter:blur(0); } }
-  @keyframes glow { 0% { opacity:0; scale:.6; } 100% { opacity:1; scale:1; } }
+  @keyframes fadein { to { opacity:1; } }
 
   /* hero settles in after the intro */
   .js .hero [data-rise] { opacity:0; transform:translateY(18px); }
@@ -231,6 +233,7 @@
 </head>
 <body>
 <div class="intro" aria-hidden="true">
+  <canvas class="intro-canvas"></canvas>
   <div class="intro-lockup">
     <svg viewBox="0 0 1024 1024" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path class="wave w1" d="M250 290 Q200 380 250 470 M774 290 Q824 380 774 470" stroke="#3DE0FF" stroke-width="40"/>
@@ -449,6 +452,73 @@
     var d = document.documentElement;
     var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    // Intro glow: a soft light that drifts and changes shape behind ribbed glass,
+    // then gathers into the middle while the glass clears for the logo
+    function startGlow() {
+      var intro = document.querySelector(".intro");
+      var c = intro && intro.querySelector("canvas");
+      var gl = c && (c.getContext("webgl", { antialias: false, alpha: false }) || c.getContext("experimental-webgl"));
+      if (!gl) { if (intro) intro.classList.add("no-gl"); return; }
+      var vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+      var fs = [
+        "precision mediump float;",
+        "uniform vec2 r;uniform float t;uniform float k;",
+        "vec2 blob(float a,float b,float c){return vec2(sin(t*a+c)*.34,cos(t*b+c*1.7)*.22);}",
+        "float field(vec2 s){",
+        "  vec2 m=vec2(0.);float f=0.;",
+        "  vec2 c1=mix(blob(.55,.43,0.)+vec2(-.12,.04),m,k);",
+        "  vec2 c2=mix(blob(.37,.61,2.1)+vec2(.16,-.06),m,k);",
+        "  vec2 c3=mix(blob(.71,.29,4.2),m,k);",
+        "  vec2 c4=mix(blob(.23,.52,5.3)+vec2(.05,.1),m,k);",
+        "  float e=.004+.02*k;f+=.020/(dot(s-c1,s-c1)+e);f+=.016/(dot(s-c2,s-c2)+e);f+=.012/(dot(s-c3,s-c3)+e);f+=.010/(dot(s-c4,s-c4)+e);",
+        "  return f*(1.-.62*k);}",
+        "void main(){",
+        "  vec2 uv=gl_FragCoord.xy/r;vec2 p=(uv-.5)*vec2(r.x/r.y,1.);",
+        "  vec2 n=vec2(.7071,.7071);float w=.055;",
+        "  float g=fract(dot(p,n)/w);float glass=1.-k;",
+        "  vec2 s=p-n*(g-.5)*w*1.7*glass+vec2(.7071,-.7071)*(g-.5)*.06*glass;",
+        "  float f=field(s);",
+        "  vec3 bg=vec3(.043,.027,.078);",
+        "  vec3 violet=vec3(.42,.12,.78);vec3 pink=vec3(1.,.24,.5);vec3 core=vec3(1.,.86,.92);vec3 cyan=vec3(.24,.88,1.);",
+        "  vec3 col=bg;",
+        "  col=mix(col,violet,smoothstep(.12,.55,f)*.9);",
+        "  col=mix(col,pink,smoothstep(.45,1.,f));",
+        "  col+=cyan*.18*smoothstep(.5,.8,f)*(1.-smoothstep(.8,1.3,f));",
+        "  col=mix(col,core,smoothstep(1.1,1.9,f));",
+        "  float edge=smoothstep(0.,.05,g)*smoothstep(1.,.95,g);",
+        "  col*=mix(1.,(.82+.28*g)*mix(.7,1.,edge),glass);",
+        "  col*=1.-.3*k;",
+        "  gl_FragColor=vec4(col,1.);}"
+      ].join("\n");
+      function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; }
+      var pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { intro.classList.add("no-gl"); return; }
+      gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(pr, "p");
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      var uR = gl.getUniformLocation(pr, "r"), uT = gl.getUniformLocation(pr, "t"), uK = gl.getUniformLocation(pr, "k");
+      var scale = 0.6, t0 = performance.now();
+      function size() {
+        c.width = Math.max(2, Math.round(innerWidth * scale)); c.height = Math.max(2, Math.round(innerHeight * scale));
+        gl.viewport(0, 0, c.width, c.height);
+      }
+      size(); addEventListener("resize", size);
+      function ease(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
+      (function frame(now) {
+        var sec = (now - t0) / 1000;
+        gl.uniform2f(uR, c.width, c.height);
+        gl.uniform1f(uT, sec * 0.9 + 1.5);
+        gl.uniform1f(uK, ease((sec - 1.5) / 1.5));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (sec < 7 && !(d.classList.contains("intro-done") && sec > 0 && intro.style.visibility === "hidden")) requestAnimationFrame(frame);
+      })(t0);
+      setTimeout(function () { intro.style.visibility = "hidden"; }, 8000);
+    }
+
     // Intro: plays once per visit, any click or key skips it
     function finish() {
       if (d.classList.contains("intro-done")) return;
@@ -457,7 +527,8 @@
       setTimeout(function () { var bg = document.querySelector(".hero-bg"); if (bg) bg.classList.add("settled"); }, 2600);
     }
     if (!d.classList.contains("intro-done")) {
-      var t = setTimeout(finish, 2700);
+      var t = setTimeout(finish, 4300);
+      startGlow();
       ["click", "keydown", "wheel", "touchstart"].forEach(function (ev) {
         addEventListener(ev, function () { clearTimeout(t); finish(); }, { once: true, passive: true });
       });
