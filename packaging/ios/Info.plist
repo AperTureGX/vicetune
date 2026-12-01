@@ -45,10 +45,12 @@
 	</array>
 	<!-- A launch screen makes iOS give the app the whole screen. -->
 	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string></string>
-	</dict>
+	<dict/>
+	<!-- The startup and crash logs show in Files: On My iPhone, ViceTune. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>UIRequiresFullScreen</key>
 	<true/>
 	<key>UIStatusBarHidden</key>

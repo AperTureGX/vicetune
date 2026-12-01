@@ -1232,6 +1232,7 @@ impl App {
         // The legacy password file has no endpoint of its own. Keep the old
         // settings beside it until migration binds that password in the store.
         settings.proxy_password_legacy |= dirs.proxy_secret_file().try_exists().unwrap_or(true);
+        crate::trace_startup("loading history");
         let plays = crate::history::History::load(&dirs.history_file());
         let tap = crate::vis::AudioTap::new();
         let eq = crate::eq::shared();
@@ -1250,6 +1251,7 @@ impl App {
             std::sync::Arc::clone(&tap),
             std::sync::Arc::clone(&eq),
         );
+        crate::trace_startup("starting the player backend");
         let backend = Backend::spawn(
             dirs.clone(),
             engine_config,
@@ -1265,6 +1267,7 @@ impl App {
         } else {
             applied_proxy
         };
+        crate::trace_startup("loading the session");
         let session = SessionState::load(&dirs.session_file());
         backend
             .soloist_output_volume
@@ -1274,6 +1277,7 @@ impl App {
         }
         let soloist_onboarding = session.soloist_onboarding.restore(settings.soloist_enabled);
         let wake = waker.clone();
+        crate::trace_startup("media controls");
         let media_controls = options
             .media_controls
             .then(|| MediaControls::start(media_app(), move || wake.wake()));
@@ -1298,6 +1302,7 @@ impl App {
             media_controls
         };
         let wake = waker.clone();
+        crate::trace_startup("tray");
         let mut tray = options
             .tray
             .then(|| fastframe_tray::Tray::spawn(tray_config(), move || wake.wake()))
@@ -1305,6 +1310,7 @@ impl App {
         if let Some(tray) = &mut tray {
             tray.set_icon_colour(tray_icon_colour(settings.tray_icon));
         }
+        crate::trace_startup("power");
         let power = if options.media_controls {
             let wake = waker.clone();
             crate::power::Power::spawn(move || wake.wake())
@@ -1320,6 +1326,7 @@ impl App {
             .unwrap_or(Page::Home);
 
         let palette = settings.fixed_palette().unwrap_or_else(Palette::dark);
+        crate::trace_startup("building the app state");
         let mut app = Self {
             custom_themes: theme::Catalog::default(),
             vice_theme_shown: crate::settings::ViceTheme::Off,
@@ -1681,6 +1688,7 @@ impl App {
         if app.autostart_live {
             app.send_autostart(crate::backend::AutostartRequest::Read);
         }
+        crate::trace_startup("app created");
         app
     }
 

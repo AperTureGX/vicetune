@@ -15,6 +15,47 @@ unsafe extern "C" {
 #[link(name = "UIKit", kind = "framework")]
 unsafe extern "C" {}
 
+/// The app's Documents folder, which the Files app shows as
+/// On My iPhone → ViceTune (UIFileSharingEnabled).
+pub fn documents() -> std::path::PathBuf {
+    std::env::var_os("HOME").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("Documents")
+}
+
+/// Notes a startup step in Documents/ViceTune-startup.log before it runs,
+/// so after a crash the last line says where it happened.
+pub fn trace(step: &str) {
+    use std::io::Write;
+    let dir = documents();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("ViceTune-startup.log")) {
+        let _ = writeln!(file, "{:?} {step}", std::time::SystemTime::now());
+        let _ = file.sync_all();
+    }
+}
+
+/// Writes any panic to Documents/ViceTune-crash.log, then lets the hook
+/// that was there run too.
+pub fn keep_crashes() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        let dir = documents();
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("ViceTune-crash.log")) {
+            let thread = std::thread::current();
+            let _ = writeln!(
+                file,
+                "{:?} panic on thread {}: {info}\n{}",
+                std::time::SystemTime::now(),
+                thread.name().unwrap_or("unnamed"),
+                std::backtrace::Backtrace::force_capture()
+            );
+            let _ = file.sync_all();
+        }
+        previous(info);
+    }));
+}
+
 /// Asks iOS for a playback session: music goes on in the background and
 /// ignores the silent switch, like any music app.
 pub fn start_audio_session() {

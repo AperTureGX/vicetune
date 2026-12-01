@@ -22,6 +22,14 @@ pub mod tempo;
 pub mod dj;
 #[cfg(target_os = "ios")]
 pub mod ios;
+
+/// A startup step, written to the iPhone's startup log (nothing elsewhere).
+pub fn trace_startup(step: &str) {
+    #[cfg(target_os = "ios")]
+    ios::trace(step);
+    #[cfg(not(target_os = "ios"))]
+    let _ = step;
+}
 pub mod device_history;
 pub mod emoji;
 pub mod eq;
