@@ -17,6 +17,8 @@ pub mod discord;
 pub mod radio;
 pub mod remote;
 pub mod wrapped;
+pub mod mix;
+pub mod tempo;
 pub mod device_history;
 pub mod emoji;
 pub mod eq;

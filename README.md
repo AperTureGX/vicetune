@@ -57,6 +57,26 @@ While a station is on air, a **jingle and a voice** name it ("You're listening t
 
 **Settings → Playback → Crossfade** blends each song into the next like a DJ: Off, 3, 6, 9 or 12 seconds. The car radio's stations always blend over 9 seconds. Crossfade needs the music to be playing on this computer.
 
+## DJ transitions
+
+Like Spotify's mixes, you can choose how one song hands over to the next. In a playlist or album, point at the line between two songs and a **Transition** chip appears; click it and pick one:
+
+| Transition | What it does |
+|---|---|
+| Auto | Blends songs with a similar tempo, fades the rest |
+| Fade | A simple crossfade |
+| Rise | The first song thins out (its bass sweeps away) as the next rises |
+| Blend | A long, smooth mix |
+| Wave | Swells back and forth on the beat |
+| Melt | The first song melts into a muffled haze |
+| Slam | A hard cut on the last beat |
+| Dissolve | The first song dissolves into echoes |
+| Surge | The next song surges in as its sound opens up |
+| Afterglow | The first song lingers, warm, under the next |
+| No transition | Straight into the next song |
+
+The chip stays between the two songs and plays whenever that playlist plays in its own order. Lengths are in bars: ViceTune works out each song's tempo (BPM) by listening the first time it plays here, then remembers it, because Spotify no longer gives apps tempo data. Until a song's tempo is known, 120 BPM is assumed. Transitions are kept in ViceTune; Spotify doesn't let other apps read or change the mixes made in Spotify. They need the music to be playing on this computer.
+
 ## Share cards and Vice Wrapped
 
 Car button → **Share now playing** makes a neon card of the song, its cover and the scene. **Vice Wrapped** sums up your last seven days of listening in ViceTune: hours listened, songs, artists, your streak, top songs and artists, your biggest day and prime time, and a rank from STREET LEVEL to KING OF THE CITY. Wrapped opens with a short intro: a square, a green circle and a triangle pop in on a dark stage, orbit, gather, and the square grows into the card while the circle bursts into a neon ring (click to skip). The same intro is in `docs/wrapped-intro.css` for the web. **Save & copy picture** copies the card to the clipboard and saves it as a PNG in **Pictures\ViceTune**.

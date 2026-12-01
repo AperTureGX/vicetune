@@ -411,6 +411,9 @@ pub struct Settings {
     /// The phone remote: on, and the key in its address.
     pub remote_enabled: bool,
     pub remote_token: String,
+    /// DJ transitions chosen between playlist rows: by playlist, then by
+    /// the song they follow.
+    pub transitions: std::collections::HashMap<String, std::collections::HashMap<String, crate::mix::Transition>>,
     /// How many frames a second the player bar's visualizer and the mini
     /// player's analyser draw; 0 is uncapped. MilkDrop has its own.
     pub visualizer_fps: u32,
@@ -626,6 +629,7 @@ impl Default for Settings {
             crossfade_secs: 0,
             remote_enabled: false,
             remote_token: String::new(),
+            transitions: std::collections::HashMap::new(),
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
             volume: (u16::MAX as u32 * 70 / 100) as u16,
             sidebar_visible: true,

@@ -548,6 +548,8 @@ pub struct App {
     /// The phone remote while it runs, why it could not start, and the
     /// dialog with its QR code.
     pub phone_remote: Option<crate::remote::Remote>,
+    /// Tempos heard for songs played here.
+    pub tempos: crate::tempo::Memory,
     pub remote_error: Option<String>,
     pub show_remote: bool,
     pub extra_view: Option<crate::ui::extras::ExtraView>,
@@ -1318,6 +1320,7 @@ impl App {
             on_air: None,
             shuffle_search: false,
             phone_remote: None,
+            tempos: crate::tempo::Memory::default(),
             remote_error: None,
             show_remote: false,
             extra_view: None,
@@ -5988,20 +5991,44 @@ impl App {
             }
         }
         let local = now.as_ref().is_some_and(|now| now.local);
-        let length = match (&self.on_air, self.settings.crossfade_secs) {
-            (Some(_), _) => 9,
-            (None, secs) => secs,
+        // Tempo: listen to songs played here that have none yet, and keep
+        // what was heard.
+        if self.tempos.dirs.is_none() {
+            self.tempos.load(&self.dirs.cache);
+        }
+        let unheard = now
+            .as_ref()
+            .filter(|now| local && now.playing && !now.is_episode && !self.tempos.known(&now.uri))
+            .map(|now| now.uri.clone());
+        crate::sink::listen_for_tempo(unheard);
+        self.tempos.collect(crate::sink::tempos_heard());
+        // The transition after this song: the one chosen in its playlist,
+        // else the station's or the Crossfade setting's smooth blend.
+        let chosen = self.playing_context_uri().and_then(|context| {
+            let track = now.as_ref()?.uri.clone();
+            self.settings.transitions.get(&context)?.get(&track).copied()
+        });
+        let bpm = now.as_ref().and_then(|now| self.tempos.bpm(&now.uri));
+        let (style, length) = match (chosen, &self.on_air, self.settings.crossfade_secs) {
+            (Some(style), ..) => {
+                let style = style.resolve(bpm, None);
+                (style, style.length(bpm))
+            }
+            (None, Some(_), _) => (crate::mix::Transition::Blend, Duration::from_secs(9)),
+            (None, None, secs) => (crate::mix::Transition::Blend, Duration::from_secs(u64::from(secs))),
         };
         let plan = now
             .as_ref()
             .filter(|now| {
-                local && length > 0 && now.playing && !now.loading && !now.is_episode
-                    && now.duration_ms > u32::from(length) * 3000
+                local && !length.is_zero() && now.playing && !now.loading && !now.is_episode
+                    && u128::from(now.duration_ms) > length.as_millis() * 3
             })
             .map(|now| crate::sink::CrossfadePlan {
                 ends_at: Instant::now()
                     + Duration::from_millis(u64::from(now.duration_ms.saturating_sub(now.position_ms))),
-                length: Duration::from_secs(u64::from(length)),
+                length,
+                style,
+                bpm,
             });
         crate::sink::plan_crossfade(plan);
         let Some(on_air) = &mut self.on_air else {
@@ -14267,6 +14294,21 @@ impl App {
                     self.karaoke = false;
                 }
                 self.takeover_fullscreen(ctx);
+            }
+            Action::SetTransition { playlist, track, transition } => {
+                let chosen = self.settings.transitions.entry(playlist.clone()).or_default();
+                match transition {
+                    Some(transition) => {
+                        chosen.insert(track, transition);
+                    }
+                    None => {
+                        chosen.remove(&track);
+                    }
+                }
+                if chosen.is_empty() {
+                    self.settings.transitions.remove(&playlist);
+                }
+                self.mark_settings_dirty();
             }
             Action::OpenShareCard => {
                 self.karaoke = false;

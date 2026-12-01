@@ -967,6 +967,17 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
     let picked_positions = picked_positions(&table, &picked, &item_index);
     let mut pick = None;
     let mut row_responses = Vec::new();
+    // DJ transitions sit between rows of a playlist or album in its own
+    // order: the boundary under each row, and the song it follows.
+    let mix_context = match &table.context {
+        RowContext::Context { uri, .. }
+            if !sorted && needle.is_empty() && (uri.contains(":playlist:") || uri.contains(":album:")) =>
+        {
+            Some(crate::link::canonical_context_uri(uri))
+        }
+        _ => None,
+    };
+    let mut boundaries: Vec<(egui::Rect, String, usize)> = Vec::new();
     let mut missing = None;
     let mut retry_shown = false;
     widgets::virtual_rows(ui, rows, row_height, |ui, row| {
@@ -1056,11 +1067,17 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
                 position: playlist_position(&table, index),
             },
         );
+        if mix_context.is_some() && item_index(row + 1).is_some() {
+            boundaries.push((response.rect, item.uri().to_owned(), row));
+        }
         row_responses.push((row, response));
         if let Some(asked) = asked {
             pick = Some((row, asked));
         }
     });
+    if let Some(context) = &mix_context {
+        transition_chips(app, ui, context, &boundaries);
+    }
     if app.dialog.is_none()
         && let Some((current, next, extend)) = navigate_song_rows(ui, &row_responses)
     {
@@ -1173,6 +1190,82 @@ fn table_contents(app: &mut App, ui: &mut egui::Ui, table: Table<'_>) {
 /// edit. A focused
 /// text field keeps these keys for its own text, and an open dialog keeps
 /// them from the list behind it.
+/// The transition chips between rows, drawn over them: the chosen
+/// transition always, and a quiet one to add one when the pointer is near
+/// the line between two rows. A click picks from the presets.
+fn transition_chips(app: &mut App, ui: &mut egui::Ui, context: &str, boundaries: &[(Rect, String, usize)]) {
+    use crate::mix::Transition;
+    let palette = app.palette;
+    let pointer = ui.ctx().pointer_latest_pos();
+    let font = theme::medium(12.0);
+    for (rect, track, row) in boundaries {
+        let chosen = app
+            .settings
+            .transitions
+            .get(context)
+            .and_then(|chosen| chosen.get(track))
+            .copied();
+        let y = rect.bottom();
+        let near = pointer.is_some_and(|pointer| {
+            (pointer.y - y).abs() < 12.0 && rect.x_range().contains(pointer.x)
+        });
+        let id = ui.id().with(("transition-chip", context, *row));
+        // The menu's id, as egui::Popup::default_response_id makes it.
+        let menu_open = egui::Popup::is_id_open(ui.ctx(), id.with("popup"));
+        if chosen.is_none() && !near && !menu_open {
+            continue;
+        }
+        let label = chosen.map_or("Transition", Transition::label);
+        let text = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), palette.text);
+        let size = vec2(text.size().x + 34.0, 22.0);
+        let chip = Rect::from_min_size(pos2(rect.left() + 12.0, y - size.y / 2.0), size);
+        let response = ui
+            .interact(chip, id, Sense::click())
+            .on_hover_text(chosen.map_or("Add a DJ transition after this song", Transition::describe));
+        let painter = ui.painter();
+        let fill = if response.hovered() { palette.surface_active } else { palette.surface_hover };
+        painter.rect_filled(chip, 6.0, fill);
+        if chosen.is_some() {
+            painter.rect_stroke(chip, 6.0, egui::Stroke::new(1.0, palette.accent.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+        }
+        theme::paint_icon(
+            ui,
+            theme::Icon::AudioLines,
+            Rect::from_center_size(pos2(chip.left() + 13.0, chip.center().y), vec2(13.0, 13.0)),
+            13.0,
+            if chosen.is_some() { palette.accent } else { palette.secondary },
+        );
+        painter.galley(pos2(chip.left() + 24.0, chip.center().y - text.size().y / 2.0), text, palette.text);
+        egui::Popup::menu(&response)
+            .width(240.0)
+            .frame(widgets::menu_frame(&palette))
+            .show(|ui| {
+                ui.label(egui::RichText::new("Transition after this song").small().color(palette.secondary));
+                for style in Transition::ALL {
+                    let label = if chosen == Some(style) {
+                        format!("✓  {}", style.label())
+                    } else {
+                        format!("    {}", style.label())
+                    };
+                    if widgets::menu_item(ui, &palette, None, &label) {
+                        app.actions.push(Action::SetTransition {
+                            playlist: context.to_owned(),
+                            track: track.clone(),
+                            transition: Some(style),
+                        });
+                    }
+                }
+                if chosen.is_some() && widgets::menu_item(ui, &palette, Some(theme::Icon::X), "Remove transition") {
+                    app.actions.push(Action::SetTransition {
+                        playlist: context.to_owned(),
+                        track: track.clone(),
+                        transition: None,
+                    });
+                }
+            });
+    }
+}
+
 fn list_shortcuts(
     ui: &egui::Ui,
     app: &mut App,

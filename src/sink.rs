@@ -496,6 +496,7 @@ pub struct RodioSink {
     gathering: Option<Gathering>,
     /// The end the last crossfade was for, so one song blends only once.
     blended: Option<Instant>,
+    listening: Option<Listening>,
 }
 
 struct Output {
@@ -550,6 +551,44 @@ impl Underruns {
         self.logged = count;
         self.at = Some(now);
         Some(new)
+    }
+}
+
+/// Hears what is written for the tempo of the song the app named,
+    /// skipping its first seconds (the end of the song before may still be
+    /// in them), and hands the tempo over once it has heard enough.
+fn listen(listening: &mut Option<Listening>, samples: &[f32], rate: u32) {
+    let wanted = TEMPO_TRACK.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let Some(track) = wanted else {
+        return;
+    };
+    let current = match &*listening {
+        Some(Listening::On(uri, ..) | Listening::Done(uri)) => Some(uri.as_str()),
+        None => None,
+    };
+    if current != Some(track.as_str()) {
+        *listening = Some(Listening::On(
+            track,
+            Instant::now(),
+            crate::tempo::Listener::new(rate, NUM_CHANNELS as usize),
+        ));
+        return;
+    }
+    let Some(Listening::On(uri, since, listener)) = listening else {
+        return;
+    };
+    if since.elapsed() < Duration::from_secs(3) {
+        return;
+    }
+    listener.hear(samples);
+    if listener.heard() >= crate::tempo::LISTEN_SECONDS {
+        let bpm = listener.tempo().unwrap_or(0.0);
+        let uri = std::mem::take(uri);
+        TEMPO_HEARD
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push((uri.clone(), bpm));
+        *listening = Some(Listening::Done(uri));
     }
 }
 
@@ -738,6 +777,9 @@ fn duck_gain(sample_rate: u32) -> f32 {
 pub struct CrossfadePlan {
     pub ends_at: Instant,
     pub length: Duration,
+    /// How the songs hand over, and the ending song's tempo for its beats.
+    pub style: crate::mix::Transition,
+    pub bpm: Option<f32>,
 }
 
 static CROSSFADE: Mutex<Option<CrossfadePlan>> = Mutex::new(None);
@@ -749,6 +791,27 @@ pub fn plan_crossfade(plan: Option<CrossfadePlan>) {
 
 fn crossfade_plan() -> Option<CrossfadePlan> {
     *CROSSFADE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The song to listen to for its tempo, set by the app while a song with
+/// no known tempo plays here, and the tempos heard (0 when the beat was not
+/// clear enough), for the app to collect.
+static TEMPO_TRACK: Mutex<Option<String>> = Mutex::new(None);
+static TEMPO_HEARD: Mutex<Vec<(String, f32)>> = Mutex::new(Vec::new());
+
+pub fn listen_for_tempo(track: Option<String>) {
+    *TEMPO_TRACK.lock().unwrap_or_else(PoisonError::into_inner) = track;
+}
+
+pub fn tempos_heard() -> Vec<(String, f32)> {
+    std::mem::take(&mut *TEMPO_HEARD.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// A song being listened to for its tempo.
+enum Listening {
+    /// The song, since when it has been the one, and what was heard.
+    On(String, Instant, crate::tempo::Listener),
+    Done(String),
 }
 
 /// How much sound to keep queued in the seconds before a crossfade, so the
@@ -763,26 +826,10 @@ struct Gathering {
     tail_frames: usize,
     samples: Vec<f32>,
     started: Instant,
+    style: crate::mix::Transition,
+    bpm: Option<f32>,
 }
 
-/// Blends the end of one song into the start of the next: an equal-power
-/// crossfade over `tail_frames`, the first song falling as the second rises.
-/// `samples` holds the tail, then at least as much of the next song.
-fn blend(samples: &[f32], tail_frames: usize, channels: usize) -> Vec<f32> {
-    let overlap = tail_frames * channels;
-    let (tail, head) = samples.split_at(overlap.min(samples.len()));
-    let mut out = Vec::with_capacity(head.len());
-    for (index, sample) in head.iter().enumerate() {
-        if index < tail.len() {
-            let t = (index / channels) as f32 / tail_frames.max(1) as f32;
-            let angle = t * std::f32::consts::FRAC_PI_2;
-            out.push(tail[index] * angle.cos() + sample * angle.sin());
-        } else {
-            out.push(*sample);
-        }
-    }
-    out
-}
 
 /// The static itself, interleaved for `channels`.
 fn static_samples(rate: u32, channels: u16, duration_ms: u32) -> Vec<f32> {
@@ -916,6 +963,7 @@ impl RodioSink {
             open: open_output,
             gathering: None,
             blended: None,
+            listening: None,
         }
     }
 
@@ -1083,6 +1131,7 @@ impl Sink for RodioSink {
         let rate = u64::from(output.sample_rate);
         let queued_for = Duration::from_millis(output.queued.frames() * 1000 / rate.max(1));
         let plan = crossfade_plan();
+        listen(&mut self.listening, &samples, output.sample_rate);
         // DJ crossfade: when what is being written reaches the last seconds
         // of the song, keep them back, read on into the next song, and blend
         // the two before they are queued.
@@ -1094,7 +1143,14 @@ impl Sink for RodioSink {
             let starving = queued_for < Duration::from_millis(120)
                 || gathering.started.elapsed() > Duration::from_secs(4);
             if ready {
-                output.append(blend(&gathering.samples, gathering.tail_frames, channels));
+                output.append(crate::mix::blend(
+                    &gathering.samples,
+                    gathering.tail_frames,
+                    channels,
+                    output.sample_rate,
+                    gathering.style,
+                    gathering.bpm,
+                ));
             } else if starving {
                 log::debug!("crossfade gave up waiting for the next song");
                 output.append(gathering.samples);
@@ -1116,6 +1172,8 @@ impl Sink for RodioSink {
                     tail_frames,
                     samples: samples.take().unwrap_or_default(),
                     started: now,
+                    style: plan.style,
+                    bpm: plan.bpm,
                 });
             }
         }
@@ -2113,7 +2171,7 @@ mod crossfade_tests {
         // song at 0.5.
         let mut samples = vec![1.0; 2 * 2];
         samples.extend(vec![0.5; 4 * 2]);
-        let out = blend(&samples, 2, 2);
+        let out = crate::mix::blend(&samples, 2, 2, 44_100, crate::mix::Transition::Blend, None);
         assert_eq!(out.len(), 4 * 2, "the overlap shortens by the tail");
         assert!((out[0] - 1.0).abs() < 1e-6, "starts on the old song");
         let half = std::f32::consts::FRAC_PI_4;

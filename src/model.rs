@@ -1437,6 +1437,13 @@ pub enum Action {
     SetDashboard(bool),
     /// The "Now playing" card to share, Vice Wrapped, the phone remote.
     OpenShareCard,
+    /// Chooses the transition after `track` in `playlist`; none goes back
+    /// to the usual crossfade.
+    SetTransition {
+        playlist: String,
+        track: String,
+        transition: Option<crate::mix::Transition>,
+    },
     OpenWrapped,
     ShowPhoneRemote,
     /// The pointer or a key on a view of a Windows Media Player skin.
