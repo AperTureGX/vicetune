@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ViceTune — a free, neon Spotify player for Windows</title>
-<meta name="description" content="ViceTune is a free, light Spotify player for Windows. Sing along with karaoke lyrics, tune in to radio stations with a DJ, and give your music a neon sunset look.">
-<meta name="theme-color" content="#0b0714">
-<meta property="og:title" content="ViceTune — your music, in neon">
-<meta property="og:description" content="A free, light Spotify player for Windows with karaoke lyrics, radio stations with a DJ, and neon themes.">
+<title>ViceTune: Spotify, with the radio on</title>
+<meta name="description" content="ViceTune is a free Windows app that plays your Spotify, with six radio stations and a DJ, karaoke lyrics and neon themes, in a download of about 15 MB.">
+<meta name="theme-color" content="#120a26">
+<meta property="og:title" content="ViceTune: Spotify, with the radio on">
+<meta property="og:description" content="A free Windows app that plays your Spotify, with radio stations and a DJ, karaoke lyrics and neon themes.">
 <meta property="og:image" content="https://aperturegx.github.io/vicetune/media/vice-night.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="media/logo.svg" type="image/svg+xml">
@@ -23,164 +23,183 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink:#0b0714; --panel:#160d24; --panel-2:#1d1230; --line:#ffffff1c; --text:#f7eeff; --dim:#c4b2da;
-    --pink:#ff3d7f; --cyan:#3de0ff; --amber:#ffc36b; --mint:#7cf5c8;
+    --night:#120a26; --night-2:#1b1036; --night-3:#24164a;
+    --text:#f3ecff; --muted:#b9a8d6; --rule:#ffffff1f;
+    --pink:#ff3d7f; --cyan:#3de0ff; --amber:#ffb648; --mint:#7cf5c8;
+    --paper:#efe9f7; --paper-ink:#1b1030; --paper-muted:#5a4a74; --paper-rule:#1b10301f;
     --display: Unbounded, "Segoe UI", system-ui, sans-serif;
+    --body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --lcd: DotGothic16, ui-monospace, Consolas, monospace;
+    --glow: var(--pink);
   }
   * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; scroll-padding-top:76px; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
-  body { margin:0; background:var(--ink); color:var(--text); line-height:1.6; font-size:17px;
-    font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
-  a { color:var(--cyan); }
-  a:focus-visible, button:focus-visible, summary:focus-visible { outline:3px solid var(--cyan); outline-offset:3px; border-radius:8px; }
-  img { max-width:100%; }
-  .wrap { max-width:1140px; margin:0 auto; padding:0 24px; }
-  .skip { position:absolute; left:-9999px; top:8px; background:var(--text); color:var(--ink); padding:8px 14px; border-radius:8px; z-index:20; }
-  .skip:focus { left:8px; }
+  html { scroll-behavior:smooth; scroll-padding-top:80px; }
+  body { margin:0; background:var(--night); color:var(--text); font-family:var(--body); font-size:18px; line-height:1.6;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  img, video { max-width:100%; height:auto; display:block; }
+  a { color:inherit; text-underline-offset:3px; text-decoration-thickness:1px; }
+  a:hover { text-decoration-thickness:2px; }
+  :focus-visible { outline:3px solid var(--cyan); outline-offset:3px; border-radius:6px; }
+  .wrap { width:min(1200px, 100% - 48px); margin-inline:auto; }
+  .skip { position:absolute; left:-9999px; top:10px; z-index:60; background:var(--text); color:var(--night); padding:10px 14px; border-radius:8px; }
+  .skip:focus { left:10px; }
+  h1, h2, h3 { font-family:var(--display); margin:0; font-weight:700; letter-spacing:-.025em; }
+  h2 { font-size:clamp(32px, 4.4vw, 56px); line-height:1.04; }
+  h3 { font-size:20px; line-height:1.25; letter-spacing:-.01em; }
+  p { margin:0; }
 
   /* nav */
-  nav { position:sticky; top:0; z-index:10; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    background:#0b0714d9; border-bottom:1px solid var(--line); }
-  nav .wrap { display:flex; align-items:center; gap:24px; height:64px; }
-  .logo { display:flex; align-items:center; gap:10px; font-family:var(--display); font-weight:800; font-size:18px;
-    color:var(--text); text-decoration:none; letter-spacing:-.01em; }
-  .logo img { width:32px; height:32px; border-radius:8px; }
-  .logo span { color:var(--pink); }
-  nav .links { margin-left:auto; display:flex; gap:22px; align-items:center; }
-  nav .links a { color:var(--dim); text-decoration:none; font-size:15px; font-weight:500; }
-  nav .links a:hover { color:var(--text); }
-  nav .links a.nav-cta { color:#fff; background:var(--pink); padding:9px 16px; border-radius:10px; font-weight:700; }
-  nav .links a.nav-cta:hover { filter:brightness(1.1); }
-  @media (max-width:820px) { nav .links a:not(.nav-cta) { display:none; } }
+  .nav { position:sticky; top:0; z-index:20; background:#120a26e6; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  .nav .wrap { display:flex; align-items:center; gap:32px; height:72px; }
+  .brand { display:flex; align-items:center; gap:12px; text-decoration:none; font-family:var(--display); font-weight:800; font-size:19px; letter-spacing:-.02em; }
+  .brand img { width:34px; height:34px; border-radius:9px; }
+  .nav ul { display:flex; gap:28px; list-style:none; margin:0 0 0 auto; padding:0; }
+  .nav ul a { text-decoration:none; color:var(--muted); font-size:16px; font-weight:500; }
+  .nav ul a:hover { color:var(--text); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:52px; padding:0 26px; border-radius:999px;
+    font:600 17px/1 var(--body); text-decoration:none; border:1.5px solid transparent; transition:background-color .2s, color .2s, border-color .2s; }
+  .btn svg { width:19px; height:19px; flex:none; }
+  .btn-primary { background:var(--pink); color:#fff; }
+  .btn-primary:hover { background:#ff5a93; }
+  .btn-line { border-color:#ffffff4d; color:var(--text); }
+  .btn-line:hover { border-color:var(--text); }
+  .btn-small { min-height:42px; padding:0 18px; font-size:15px; }
+  @media (max-width:860px) { .nav ul { display:none; } .nav .btn-small { margin-left:auto; } }
 
   /* hero */
-  .hero { position:relative; overflow:hidden; padding:88px 0 0; text-align:center;
-    background:#12082a; min-height:760px; }
-  .hero-bg { position:absolute; left:0; right:0; top:-6%; bottom:0;
-    background:url("media/ocean-drive.svg") center bottom / cover no-repeat; will-change:transform; }
-  .hero-bg::after { content:""; position:absolute; inset:0;
-    background:linear-gradient(180deg, #12082ae6 0%, #12082a99 38%, #12082a00 62%); }
-  .hero .wrap { position:relative; }
-  .pill { display:inline-flex; gap:10px; align-items:center; font-size:14px; font-weight:600; color:var(--text);
-    background:#ffffff12; border:1px solid #ffffff26; border-radius:999px; padding:7px 16px; }
-  .pill i { width:8px; height:8px; border-radius:50%; background:var(--mint); box-shadow:0 0 10px var(--mint); }
-  h1 { font-family:var(--display); font-weight:800; font-size:clamp(40px, 7.2vw, 84px); line-height:1.02;
-    margin:24px 0 18px; letter-spacing:-.03em; }
-  h1 .neon { color:var(--pink); text-shadow:0 0 24px #ff3d7f99, 0 0 2px #ffd0e0; }
-  .lead { font-size:clamp(18px, 2.1vw, 21px); color:#e9dcf7; max-width:680px; margin:0 auto; }
-  .cta { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin:34px 0 16px; }
-  .button { display:inline-flex; align-items:center; gap:10px; padding:16px 26px; border-radius:14px; font-weight:700;
-    text-decoration:none; font-size:17px; min-height:52px; }
-  .button svg { width:20px; height:20px; }
-  .button.primary { color:#fff; background:var(--pink); box-shadow:0 10px 36px #ff3d7f66; }
-  .button.primary:hover { filter:brightness(1.08); transform:translateY(-1px); }
-  .button.ghost { color:var(--text); border:1px solid #ffffff33; background:#0b071466; }
-  .button.ghost:hover { background:#ffffff14; }
-  .facts { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 22px; list-style:none; padding:0; margin:0;
-    color:#e3d4f3; font-size:15px; }
-  .facts li { display:flex; align-items:center; gap:8px; }
-  .facts svg { width:16px; height:16px; color:var(--mint); }
-  .shot { margin:56px auto -120px; max-width:1000px; border-radius:18px; overflow:hidden; border:1px solid #ffffff2b;
-    box-shadow: 0 40px 100px #000c, 0 0 90px #ff3d7f2e; position:relative; }
-  .shot img { display:block; width:100%; height:auto; }
-  .after-hero { padding-top:150px; }
+  .hero { position:relative; padding:72px 0 0; }
+  .hero-top { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); gap:48px; align-items:end; }
+  .hero h1 { font-size:clamp(46px, 8vw, 112px); line-height:.94; letter-spacing:-.045em; font-weight:800; }
+  .hero-copy p { color:var(--muted); font-size:19px; max-width:34ch; }
+  .hero-copy .actions { display:flex; flex-wrap:wrap; gap:12px; margin:28px 0 16px; }
+  .hero-copy small { display:block; color:var(--muted); font-size:15px; }
+  @media (max-width:900px) { .hero-top { grid-template-columns:1fr; gap:28px; } .hero-copy p { max-width:46ch; } }
 
-  /* sections */
-  section { padding:96px 0; }
-  .kicker { font-size:13px; letter-spacing:.16em; font-weight:700; color:var(--cyan); text-transform:uppercase; margin:0 0 10px; }
-  h2 { font-family:var(--display); font-weight:800; font-size:clamp(30px, 4.2vw, 46px); line-height:1.08; margin:0 0 14px; letter-spacing:-.02em; }
-  h3 { font-size:20px; line-height:1.3; margin:0 0 8px; }
-  .sub { color:var(--dim); font-size:19px; max-width:680px; margin:0 0 44px; }
-  .center { text-align:center; }
-  .center .sub { margin-left:auto; margin-right:auto; }
+  /* the radio */
+  .radio { --x:66.7%; margin-top:64px; position:relative; border-radius:28px; background:linear-gradient(180deg, var(--night-2), #150c2c);
+    box-shadow:inset 0 1px 0 #ffffff14, 0 40px 120px #0008; padding:28px 28px 24px; overflow:hidden; isolation:isolate; }
+  .radio::before { content:""; position:absolute; z-index:-1; width:620px; height:420px; left:var(--x); top:-140px; translate:-50% 0;
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--glow) 38%, transparent), transparent);
+    transition:left 1.2s cubic-bezier(.65,0,.35,1), background .8s; }
+  .radio-head { display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin-bottom:18px; color:var(--muted); font-size:15px; }
+  .radio-head strong { color:var(--text); font-weight:600; }
+  .lcd { display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap;
+    background:#170c05; border-radius:12px; padding:18px 22px; color:var(--amber); font-family:var(--lcd);
+    box-shadow:inset 0 0 0 1px #ffb6481f, inset 0 10px 30px #0009;
+    background-image:repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 3px); }
+  .lcd-main { font-size:clamp(26px, 3.6vw, 40px); letter-spacing:.06em; text-shadow:0 0 14px #ffb64899; white-space:nowrap; }
+  .lcd-sub { font-size:clamp(15px, 1.6vw, 18px); letter-spacing:.08em; opacity:.85; text-shadow:0 0 10px #ffb64866; }
+  .band { position:relative; height:92px; margin:24px 6px 8px; }
+  .ticks { position:absolute; inset:0 0 30px 0;
+    background:
+      repeating-linear-gradient(90deg, #ffffff59 0 1px, transparent 1px calc(100% / 41 * 4)) 0 0 / 100% 100% no-repeat,
+      repeating-linear-gradient(90deg, #ffffff26 0 1px, transparent 1px calc(100% / 41)) 0 22px / 100% 40px no-repeat; }
+  .mhz { position:absolute; bottom:0; translate:-50% 0; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .mark { position:absolute; top:-6px; width:8px; height:8px; border-radius:50%; translate:-50% 0; background:#ffffff40; }
+  .mark.on { background:var(--glow); box-shadow:0 0 10px var(--glow); }
+  .needle { position:absolute; top:-12px; bottom:22px; left:var(--x); width:3px; translate:-50% 0; border-radius:3px;
+    background:var(--pink); box-shadow:0 0 16px var(--pink), 0 0 4px var(--pink); transition:left 1.2s cubic-bezier(.65,0,.35,1); }
+  .presets { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:10px; margin-top:18px; padding:0; list-style:none; }
+  .preset { width:100%; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:12px; align-items:center; text-align:left;
+    background:#ffffff0a; border:0; border-radius:14px; padding:14px 16px; color:var(--text); cursor:pointer; font:inherit;
+    box-shadow:inset 0 1px 0 #ffffff12, inset 0 -2px 0 #0006; transition:background-color .2s, transform .1s; }
+  .preset:hover { background:#ffffff14; }
+  .preset:active { transform:translateY(1px); }
+  .preset .led { grid-row:span 2; width:9px; height:9px; border-radius:50%; background:#ffffff26; }
+  .preset .name { font-family:var(--display); font-weight:700; font-size:15px; letter-spacing:.02em; }
+  .preset .freq { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .preset[aria-pressed="true"] { background:#ffffff17; }
+  .preset[aria-pressed="true"] .led { background:var(--c); box-shadow:0 0 10px var(--c); }
+  @media (max-width:860px) { .presets { grid-template-columns:repeat(3, minmax(0, 1fr)); } .mhz.odd { display:none; } }
+  @media (max-width:520px) { .radio { padding:20px 16px 18px; border-radius:22px; } .radio-head span:last-child { display:none; } .preset { padding:12px 10px; column-gap:8px; } .preset .name { font-size:13px; } .preset .freq { font-size:12px; } .lcd { padding:14px 16px; } }
 
-  .why { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px; }
-  @media (max-width:980px) { .why { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  @media (max-width:560px) { .why { grid-template-columns:1fr; } }
-  .why .card { text-align:left; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:24px; }
-  .card p { margin:0; color:var(--dim); font-size:16px; }
-  .icon { width:48px; height:48px; border-radius:14px; display:grid; place-items:center; margin-bottom:16px; }
-  .icon svg { width:24px; height:24px; }
-  .i-pink { background:#ff3d7f22; color:var(--pink); }
-  .i-cyan { background:#3de0ff1f; color:var(--cyan); }
-  .i-amber { background:#ffc36b1f; color:var(--amber); }
-  .i-mint { background:#7cf5c81f; color:var(--mint); }
+  /* screenshot over the scene */
+  .scene { position:relative; padding:120px 0 0; overflow:hidden; }
+  .scene-bg { position:absolute; left:0; right:0; top:0; height:118%; background:url("media/ocean-drive.svg") center 75% / cover no-repeat; will-change:transform; }
+  .scene-bg::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, var(--night) 0%, #120a2600 30%, #120a2600 55%, #120a26e6 78%, var(--night) 100%); }
+  .screen-cap { padding-bottom:8px; text-shadow:0 1px 12px var(--night); }
+  .scene::before { content:""; position:absolute; z-index:1; left:0; right:0; top:0; height:260px; background:linear-gradient(180deg, var(--night) 25%, #120a2600); pointer-events:none; }
+  .scene .wrap { position:relative; z-index:2; }
+  .screen { position:relative; border-radius:18px; overflow:hidden; box-shadow:0 50px 120px #000b, 0 0 0 1px #ffffff26; }
+  .screen-cap { position:relative; color:var(--muted); font-size:15px; margin:18px 0 0; text-align:center; }
 
-  .feature { display:grid; grid-template-columns:1.2fr 1fr; gap:56px; align-items:center; }
-  .feature + .feature { margin-top:110px; }
-  .feature.flip .media { order:2; }
-  @media (max-width:880px) { .feature { grid-template-columns:1fr; gap:28px; } .feature.flip .media { order:0; } .feature + .feature { margin-top:72px; } }
-  .media { border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#000; box-shadow:0 24px 70px #0009; }
-  .media img, .media video { display:block; width:100%; height:auto; }
-  .points { list-style:none; padding:0; margin:22px 0 0; display:grid; gap:14px; }
-  .points li { padding-left:30px; position:relative; color:#e6d8f5; }
-  .points li::before { content:""; position:absolute; left:4px; top:10px; width:10px; height:10px; border-radius:50%;
-    background:var(--pink); box-shadow:0 0 12px var(--pink); }
-  .points b { color:var(--text); }
-  .stations { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px; padding:0; list-style:none; }
-  .stations li { font-family:ui-monospace, "Cascadia Code", Consolas, monospace; font-size:14px; font-weight:700; letter-spacing:.04em;
-    color:var(--amber); background:#ffc36b14; border:1px solid #ffc36b3d; border-radius:8px; padding:6px 10px; }
+  /* features */
+  .feature { display:grid; grid-template-columns:minmax(0, 1.25fr) minmax(0, 1fr); gap:72px; align-items:center; padding:150px 0 0; }
+  .feature.flip .shot { order:2; }
+  .feature .text p { color:var(--muted); margin-top:20px; max-width:42ch; }
+  .feature .text ul { margin:28px 0 0; padding:0; list-style:none; display:grid; gap:16px; max-width:44ch; }
+  .feature .text li { padding-left:22px; position:relative; color:#e6dcf7; }
+  .feature .text li::before { content:""; position:absolute; left:0; top:.65em; width:8px; height:8px; border-radius:2px; background:var(--amber); }
+  .shot { border-radius:16px; overflow:hidden; box-shadow:0 30px 80px #0009, 0 0 0 1px var(--rule); background:#000; }
+  .shot > div { will-change:transform; }
+  @media (max-width:900px) { .feature { grid-template-columns:1fr; gap:32px; padding-top:100px; } .feature.flip .shot { order:0; } }
+  .shot.dash { background:radial-gradient(120% 90% at 50% 110%, #3a1450, #150c2c 70%); padding:clamp(28px, 6vw, 72px) clamp(18px, 4vw, 44px); }
+  .shot.dash video { border-radius:10px; box-shadow:0 24px 60px #000c; }
 
-  .alt { background:linear-gradient(180deg, var(--ink), #140a24 30%, #140a24 70%, var(--ink)); }
-  .gallery { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:24px; align-items:start; }
-  @media (max-width:880px) { .gallery { grid-template-columns:1fr; max-width:460px; margin:0 auto; } }
-  .gallery figure { margin:0; }
-  .gallery img { width:100%; aspect-ratio:552/690; object-fit:contain; background:var(--panel); border-radius:16px; border:1px solid var(--line); display:block; }
-  .gallery figcaption { color:var(--dim); font-size:16px; margin-top:12px; }
-  .gallery figcaption b { color:var(--text); }
+  /* share */
+  .share { padding:150px 0 0; }
+  .share-head { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:48px; align-items:end; margin-bottom:48px; }
+  .share-head p { color:var(--muted); max-width:44ch; }
+  .cards { display:grid; grid-template-columns:1fr 1fr 0.72fr; gap:24px; align-items:end; }
+  .cards figure { margin:0; }
+  .cards img { width:100%; border-radius:16px; box-shadow:0 0 0 1px var(--rule); }
+  .cards figure:nth-child(2) { translate:0 -48px; }
+  .cards figcaption { margin-top:14px; font-size:16px; color:var(--muted); max-width:36ch; }
+  .cards figcaption b { color:var(--text); font-weight:600; }
+  @media (max-width:900px) { .share-head { grid-template-columns:1fr; gap:16px; } .cards { grid-template-columns:1fr 1fr; } .cards figure:nth-child(2) { translate:none; } .cards figure:nth-child(3) { grid-column:span 2; max-width:300px; } }
+  @media (max-width:560px) { .cards { grid-template-columns:1fr; } .cards figure:nth-child(3) { grid-column:auto; } }
 
-  .extras { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; margin-top:56px; }
-  @media (max-width:880px) { .extras { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  @media (max-width:560px) { .extras { grid-template-columns:1fr; } }
-  .extras h3 { font-size:18px; }
+  /* spec sheet */
+  .spec { padding:150px 0 150px; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); gap:72px; }
+  .spec .intro-text p { color:var(--muted); margin-top:20px; max-width:40ch; }
+  .spec .intro-text p a { color:var(--text); }
+  .spec dl { margin:0; display:grid; grid-template-columns:minmax(150px, auto) 1fr; }
+  .spec dt, .spec dd { margin:0; padding:18px 0; border-top:1px solid var(--rule); }
+  .spec dt { color:var(--muted); font-size:16px; padding-right:24px; }
+  .spec dd { font-weight:500; }
+  .spec details { margin-top:28px; }
+  .spec summary { cursor:pointer; color:var(--text); font-weight:600; }
+  .spec details p { color:var(--muted); font-size:16px; margin-top:12px; }
+  .spec pre { margin:12px 0; padding:14px 16px; border-radius:10px; background:#0a0616; color:#e5d8f5; font-size:14px; overflow:auto; }
+  @media (max-width:900px) { .spec { grid-template-columns:1fr; gap:36px; padding:100px 0; } }
+  @media (max-width:520px) { .spec dl { grid-template-columns:1fr; } .spec dd { border-top:0; padding-top:0; } }
 
-  .stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; margin:0 0 26px; }
-  @media (max-width:760px) { .stats { grid-template-columns:1fr; } }
-  .stat .big { font-family:var(--display); font-size:38px; font-weight:800; color:var(--cyan); line-height:1.1; }
-  .stat p { margin:8px 0 0; }
-  details.measure { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:0 22px; }
-  details.measure summary { cursor:pointer; padding:18px 0; font-weight:600; }
-  details.measure p { color:var(--dim); margin:0 0 14px; }
-  pre { background:#05030a; border:1px solid var(--line); border-radius:12px; padding:16px; overflow:auto; font-size:14px;
-    color:#e5d8f5; margin:0 0 18px; font-family:ui-monospace, "Cascadia Code", Consolas, monospace; }
+  /* paper section */
+  .paper { background:var(--paper); color:var(--paper-ink); padding:130px 0; }
+  .paper a { color:var(--paper-ink); }
+  .paper .lede { color:var(--paper-muted); margin-top:18px; max-width:52ch; font-size:19px; }
+  .steps { list-style:none; margin:56px 0 0; padding:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:40px; counter-reset:s; }
+  .steps li { counter-increment:s; border-top:2px solid var(--paper-ink); padding-top:22px; }
+  .steps li::before { content:counter(s); display:block; font-family:var(--display); font-weight:800; font-size:44px; line-height:1; margin-bottom:18px; color:var(--pink); }
+  .steps p { color:var(--paper-muted); margin-top:10px; font-size:17px; }
+  .steps .aside { margin-top:14px; font-size:15px; }
+  @media (max-width:900px) { .steps { grid-template-columns:1fr; gap:32px; } }
+  .faq { margin-top:130px; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.6fr); gap:72px; }
+  .faq-list details { border-top:1px solid var(--paper-rule); }
+  .faq-list details:last-child { border-bottom:1px solid var(--paper-rule); }
+  .faq-list summary { list-style:none; cursor:pointer; padding:22px 44px 22px 0; font-weight:600; font-size:19px; position:relative; }
+  .faq-list summary::-webkit-details-marker { display:none; }
+  .faq-list summary::after { content:""; position:absolute; right:6px; top:50%; width:12px; height:12px; translate:0 -70%; rotate:45deg;
+    border-right:2px solid var(--paper-ink); border-bottom:2px solid var(--paper-ink); transition:rotate .25s, translate .25s; }
+  .faq-list details[open] summary::after { rotate:225deg; translate:0 -20%; }
+  .faq-list details p { color:var(--paper-muted); padding:0 0 24px; max-width:60ch; font-size:17px; }
+  @media (max-width:900px) { .faq { grid-template-columns:1fr; gap:24px; margin-top:96px; } }
 
-  .steps { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; counter-reset:step; list-style:none; padding:0; margin:0; }
-  @media (max-width:880px) { .steps { grid-template-columns:1fr; } }
-  .steps li { counter-increment:step; position:relative; padding-top:72px; }
-  .steps li::before { content:counter(step); position:absolute; top:24px; left:24px; width:36px; height:36px; border-radius:50%;
-    display:grid; place-items:center; font-family:var(--display); font-weight:800; font-size:16px; color:var(--ink); background:var(--amber); }
-  .steps .note { margin-top:12px; font-size:15px; color:var(--dim); border-top:1px solid var(--line); padding-top:12px; }
-
-  .faq { max-width:780px; margin:0 auto; display:grid; gap:12px; }
-  .faq details { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:0 22px; }
-  .faq summary { cursor:pointer; list-style:none; padding:20px 30px 20px 0; font-weight:600; font-size:18px; position:relative; }
-  .faq summary::-webkit-details-marker { display:none; }
-  .faq summary::after { content:"+"; position:absolute; right:0; top:16px; font-size:24px; color:var(--pink); font-weight:400; }
-  .faq details[open] summary::after { content:"−"; }
-  .faq details p { margin:0 0 20px; color:var(--dim); }
-
-  .final { text-align:center; padding:120px 0 130px; position:relative; overflow:hidden;
-    background:#12082a url("media/ocean-drive.svg") center bottom / cover no-repeat; }
-  .final::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg, var(--ink) 0%, #0b0714e0 45%, #0b0714a6 75%, #12082a66 100%); }
+  /* final */
+  .final { position:relative; overflow:hidden; padding:170px 0 190px; text-align:center; }
+  .final-bg { position:absolute; inset:0; background:url("media/ocean-drive.svg") center bottom / cover no-repeat; }
+  .final-bg::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, var(--night) 0%, #120a26d9 45%, #120a2680 100%); }
   .final .wrap { position:relative; }
-  .final .lead { margin-bottom:32px; }
-  .final .fine { color:#e3d4f3; font-size:15px; margin-top:18px; }
-  footer { border-top:1px solid var(--line); padding:30px 0 50px; color:var(--dim); font-size:14px; }
-  footer .wrap { display:flex; gap:12px 24px; flex-wrap:wrap; justify-content:space-between; }
-  @media (max-width:720px) {
-    .hero { padding-top:56px; min-height:0; }
-    .hero-bg { background-size:1000px auto; }
-    .hero-bg::after { background:linear-gradient(180deg, #12082af2 0%, #12082ad9 55%, #12082a00 85%); }
-    .shot { margin-top:150px; margin-bottom:-60px; }
-    .after-hero { padding-top:110px; }
-  }
+  .final h2 { font-size:clamp(44px, 7vw, 96px); letter-spacing:-.04em; }
+  .final p { color:#e6dcf7; margin:18px auto 34px; max-width:40ch; }
+  .final small { display:block; margin-top:18px; color:#e6dcf7; font-size:15px; }
+  footer { padding:32px 0 48px; color:var(--muted); font-size:15px; }
+  footer .wrap { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px 32px; }
 
-  /* ---------- motion ---------- */
+  /* intro (kept from before) */
   .intro { display:none; }
   .js .intro { position:fixed; inset:0; z-index:50; display:grid; place-items:center; background:#0b0714; overflow:hidden;
     transition:opacity 1.1s cubic-bezier(.4,0,.2,1), visibility 0s linear 1.1s; }
@@ -206,28 +225,18 @@
   @keyframes letter { to { opacity:1; transform:none; filter:blur(0); } }
   @keyframes fadein { to { opacity:1; } }
 
-  /* hero settles in after the intro */
-  .js .hero [data-rise] { opacity:0; transform:translateY(18px); }
-  .intro-done .hero [data-rise] { opacity:1; transform:none;
-    transition:opacity 1s cubic-bezier(.2,.7,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1);
-    transition-delay:calc(.25s + var(--d, 0) * 110ms); }
-  .js .hero-bg { opacity:0; transform:scale(1.04); }
-  .intro-done .hero-bg { opacity:1; transition:opacity 1.6s ease-out .1s, transform 2.4s cubic-bezier(.2,.7,.2,1) .1s; }
-  .intro-done .hero-bg.settled { transition:none; }
 
-  /* scroll reveals */
-  .js [data-reveal] { opacity:0; transform:translateY(28px);
-    transition:opacity .9s cubic-bezier(.2,.7,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1);
-    transition-delay:calc(var(--d, 0) * 90ms); }
-  .js [data-reveal="left"] { transform:translateX(-28px); }
-  .js [data-reveal="right"] { transform:translateX(28px); }
-  .js [data-reveal="zoom"] { transform:translateY(20px) scale(.97); }
-  .js [data-reveal].in { opacity:1; transform:none; }
-  [data-float] { will-change:transform; }
-
+  /* page entrance after the intro */
+  .js .hero-top > * { opacity:0; transform:translateY(16px); }
+  .intro-done .hero-top > * { opacity:1; transform:none; transition:opacity 1s cubic-bezier(.2,.7,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1); }
+  .intro-done .hero-top > :nth-child(2) { transition-delay:.15s; }
+  .js .radio { opacity:0; transform:translateY(24px); }
+  .intro-done .radio { opacity:1; transform:none; transition:opacity 1.1s cubic-bezier(.2,.7,.2,1) .3s, transform 1.2s cubic-bezier(.2,.7,.2,1) .3s; }
   @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior:auto; }
     .js .intro { display:none; }
-    .js .hero [data-rise], .js [data-reveal], .js .hero-bg { opacity:1 !important; transform:none !important; transition:none !important; }
+    .js .hero-top > *, .js .radio { opacity:1 !important; transform:none !important; transition:none !important; }
+    .needle, .radio::before { transition:none; }
   }
 </style>
 </head>
@@ -245,215 +254,196 @@
 </div>
 <a class="skip" href="#main">Skip to content</a>
 
-<nav aria-label="Main"><div class="wrap">
-  <a class="logo" href="#top"><img src="media/logo-256.png" alt="" width="32" height="32">Vice<span>Tune</span></a>
-  <div class="links">
-    <a href="#features">Features</a>
-    <a href="#radio">Car radio</a>
-    <a href="#karaoke">Karaoke</a>
-    <a href="#start">Get started</a>
-    <a href="#faq">FAQ</a>
-    <a class="nav-cta" href="https://github.com/AperTureGX/vicetune/releases/latest">Download</a>
-  </div>
-</div></nav>
-
-<header class="hero" id="top">
-  <div class="hero-bg" aria-hidden="true"></div>
-  <div class="wrap">
-    <span class="pill" data-rise style="--d:0"><i aria-hidden="true"></i>Free for Windows · Works with Spotify Premium</span>
-    <h1 data-rise style="--d:1">Your music,<br><span class="neon">in neon.</span></h1>
-    <p class="lead" data-rise style="--d:2">ViceTune is a free Spotify player that makes listening more fun. Sing along with big neon lyrics, tune in to radio stations with a DJ, and turn your desktop into a sunset drive.</p>
-    <div class="cta" data-rise style="--d:3">
-      <a class="button primary" href="https://github.com/AperTureGX/vicetune/releases/latest">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></svg>
-        Download for Windows</a>
-      <a class="button ghost" href="#features">See what it does</a>
-    </div>
-    <ul class="facts" data-rise style="--d:4">
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Free and open source</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>About 15 MB</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>No admin rights needed</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Updates itself</li>
-    </ul>
-    <div class="shot" data-rise style="--d:5"><div data-float="0.06"><img src="media/vice-night.jpg" alt="ViceTune's home screen in its Vice Night colours, with a neon skyline moving behind the player bar" width="1240" height="800"></div></div>
-  </div>
-</header>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#top"><img src="media/logo-256.png" alt="" width="34" height="34">ViceTune</a>
+  <nav aria-label="Sections"><ul>
+    <li><a href="#radio">Radio</a></li>
+    <li><a href="#karaoke">Karaoke</a></li>
+    <li><a href="#specs">Specs</a></li>
+    <li><a href="#setup">Setup</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul></nav>
+  <a class="btn btn-primary btn-small" href="https://github.com/AperTureGX/vicetune/releases/latest">Download</a>
+</div></header>
 
 <main id="main">
+<section class="hero" id="top"><div class="wrap">
+  <div class="hero-top">
+    <h1>Spotify, with the radio on.</h1>
+    <div class="hero-copy">
+      <p>ViceTune is a free Windows app that plays your Spotify. It adds six radio stations with a DJ, karaoke lyrics and neon themes, in a download of about 15&nbsp;MB.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/AperTureGX/vicetune/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></svg>
+          Download for Windows</a>
+        <a class="btn btn-line" href="#setup">How setup works</a>
+      </div>
+      <small>Free and open source. You'll need Spotify Premium.</small>
+    </div>
+  </div>
 
-<section id="features" class="after-hero"><div class="wrap center">
-  <p class="kicker" data-reveal>Why you'll like it</p>
-  <h2 data-reveal style="--d:1">All your Spotify music,<br>with more to do</h2>
-  <p class="sub" data-reveal style="--d:2">Your playlists, likes and library are all here, just as they are in Spotify. ViceTune adds the fun parts.</p>
-  <div class="why">
-    <div class="card" data-reveal style="--d:0">
-      <div class="icon i-pink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></div>
-      <h3>Sing along</h3>
-      <p>Lyrics fill the screen in big neon letters, and each line lights up as it's sung.</p>
+  <div class="radio" id="radio" role="group" aria-labelledby="radio-title">
+    <div class="radio-head"><strong id="radio-title">Try the stations</strong><span>Each one plays itself, from your playlists first</span></div>
+    <div class="lcd" aria-live="polite">
+      <span class="lcd-main" id="lcd-main">VICE 101.5</span>
+      <span class="lcd-sub" id="lcd-sub">SYNTHWAVE</span>
     </div>
-    <div class="card" data-reveal style="--d:1">
-      <div class="icon i-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 4l10 4"/><circle cx="8" cy="14" r="2"/><path d="M14 13h4M14 16h4"/></svg></div>
-      <h3>Radio with a DJ</h3>
-      <p>Six stations that play themselves, with jingles and a DJ voice between songs.</p>
+    <div class="band" aria-hidden="true">
+      <div class="ticks"></div>
+      <span class="mhz" style="left:2.44%">88</span><span class="mhz odd" style="left:12.20%">90</span><span class="mhz" style="left:21.95%">92</span><span class="mhz odd" style="left:31.71%">94</span><span class="mhz" style="left:41.46%">96</span><span class="mhz odd" style="left:51.22%">98</span><span class="mhz" style="left:60.98%">100</span><span class="mhz odd" style="left:70.73%">102</span><span class="mhz" style="left:80.49%">104</span><span class="mhz odd" style="left:90.24%">106</span><span class="mhz" style="left:100.00%">108</span>
+      <span class="mark" data-freq="101.5" style="left:68.29%"></span><span class="mark" data-freq="94.3" style="left:33.17%"></span><span class="mark" data-freq="88.7" style="left:5.85%"></span><span class="mark" data-freq="106.1" style="left:90.73%"></span><span class="mark" data-freq="92.5" style="left:24.39%"></span><span class="mark" data-freq="99.9" style="left:60.49%"></span>
+      <div class="needle"></div>
     </div>
-    <div class="card" data-reveal style="--d:2">
-      <div class="icon i-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
-      <h3>A neon look</h3>
-      <p>Sunset, night and ocean themes recolour the whole app, or follow the time of day.</p>
-    </div>
-    <div class="card" data-reveal style="--d:3">
-      <div class="icon i-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></div>
-      <h3>Light and quick</h3>
-      <p>A small native app with no built-in browser, so it's easy on older PCs and laptops.</p>
-    </div>
+    <ul class="presets">
+      <li><button class="preset" type="button" aria-pressed="false" data-freq="101.5" data-name="VICE" data-genre="SYNTHWAVE" data-color="#ff3d7f" style="--c:#ff3d7f"><span class="led"></span><span class="name">VICE</span><span class="freq">101.5 FM</span></button></li>
+      <li><button class="preset" type="button" aria-pressed="false" data-freq="94.3" data-name="NEON" data-genre="CLUB HITS" data-color="#3de0ff" style="--c:#3de0ff"><span class="led"></span><span class="name">NEON</span><span class="freq">94.3 FM</span></button></li>
+      <li><button class="preset" type="button" aria-pressed="false" data-freq="88.7" data-name="PALM" data-genre="CHILL" data-color="#7cf5c8" style="--c:#7cf5c8"><span class="led"></span><span class="name">PALM</span><span class="freq">88.7 FM</span></button></li>
+      <li><button class="preset" type="button" aria-pressed="false" data-freq="106.1" data-name="OCEAN" data-genre="SUMMER HITS" data-color="#5aa9ff" style="--c:#5aa9ff"><span class="led"></span><span class="name">OCEAN</span><span class="freq">106.1 FM</span></button></li>
+      <li><button class="preset" type="button" aria-pressed="false" data-freq="92.5" data-name="SUNSET" data-genre="80S HITS" data-color="#ffb648" style="--c:#ffb648"><span class="led"></span><span class="name">SUNSET</span><span class="freq">92.5 FM</span></button></li>
+      <li><button class="preset" type="button" aria-pressed="false" data-freq="99.9" data-name="NIGHT" data-genre="NIGHT DRIVE" data-color="#b18cff" style="--c:#b18cff"><span class="led"></span><span class="name">NIGHT</span><span class="freq">99.9 FM</span></button></li>
+    </ul>
   </div>
 </div></section>
 
-<section id="radio"><div class="wrap">
-  <div class="feature">
-    <div class="media" data-reveal="zoom"><div data-float="0.04"><video src="media/car-radio.mp4" poster="media/car-radio.png" autoplay muted loop playsinline width="960" height="296" aria-label="The car radio tuning between stations"></video></div></div>
-    <div>
-      <p class="kicker" data-reveal>Car radio</p>
-      <h2 data-reveal style="--d:1">Tune in, like it's 1986</h2>
-      <p class="sub" data-reveal style="--d:2;margin-bottom:0">One click turns ViceTune into a classic car stereo on your desktop. Press a button and the dial sweeps through static to the next station.</p>
-      <ul class="points" data-reveal style="--d:3">
-        <li><b>Stations that play themselves:</b> synthwave, club, chill, summer hits, the 80s and night drive. Your own playlists come first.</li>
-        <li><b>A DJ between songs</b> names the station over a jingle. After dark the jingles change too.</li>
-        <li><b>Smooth crossfades</b> blend each song into the next.</li>
-      </ul>
-      <ul class="stations" data-reveal style="--d:4" aria-label="The six stations">
-        <li>VICE 101.5</li><li>NEON 94.3</li><li>PALM 88.7</li><li>OCEAN 106.1</li><li>SUNSET 92.5</li><li>NIGHT 99.9</li>
-      </ul>
-    </div>
+<section class="scene" aria-label="The app">
+  <div class="scene-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="screen"><div data-float="0.05"><img src="media/vice-night.jpg" alt="ViceTune's home screen in its Vice Night colours, with your playlists and a neon skyline moving behind the player bar" width="1240" height="800"></div></div>
+    <p class="screen-cap">Your playlists, likes and library, as they are in Spotify. Shown in the Vice Night theme.</p>
   </div>
+</section>
 
-  <div class="feature flip" id="karaoke">
-    <div class="media" data-reveal="zoom"><div data-float="0.04"><img src="media/karaoke.jpg" alt="Karaoke mode: the line being sung lit in neon over a palm-lined sunset" width="1240" height="800" loading="lazy"></div></div>
-    <div>
-      <p class="kicker" data-reveal>Karaoke</p>
-      <h2 data-reveal style="--d:1">Every song is a sing-along</h2>
-      <p class="sub" data-reveal style="--d:2;margin-bottom:0">The words appear in big neon letters over a moving scene, so you never lose your place.</p>
-      <ul class="points" data-reveal style="--d:3">
-        <li><b>Synced lyrics</b> light up line by line, right on the beat.</li>
-        <li><b>Four scenes that move with the music:</b> Vice Sunset, Neon Skyline, Ocean Drive and Neon Signs.</li>
-        <li><b>Full screen</b> for a party, or in a corner while you work.</li>
+<div class="wrap">
+  <section class="feature" aria-labelledby="car-title">
+    <div class="shot dash"><div><video src="media/car-radio.mp4" poster="media/car-radio.png" autoplay muted loop playsinline width="960" height="296" aria-label="The car radio tuning between stations"></video></div></div>
+    <div class="text">
+      <h2 id="car-title">A car stereo on your desktop</h2>
+      <p>One click turns ViceTune into a classic car stereo, with nothing around it but the radio. Make it any size and leave it running.</p>
+      <ul>
+        <li>The dial sweeps through static to each station, then a DJ names it over a jingle.</li>
+        <li>Songs blend into each other like a DJ set. After dark, the jingles change.</li>
+        <li>Hold a preset button to save whatever's playing to it.</li>
       </ul>
     </div>
-  </div>
+  </section>
 
-  <div class="feature">
-    <div class="media" data-reveal="zoom"><div data-float="0.04"><img src="media/dashboard.jpg" alt="Dashboard mode with a clock, a big cover and extra-large buttons" width="1240" height="800" loading="lazy"></div></div>
-    <div>
-      <p class="kicker" data-reveal>Dashboard</p>
-      <h2 data-reveal style="--d:1">Big buttons for the car, the kitchen or the couch</h2>
-      <p class="sub" data-reveal style="--d:2;margin-bottom:0">Dashboard mode shows a clock, the cover and buttons you can hit without looking. It's made for car PCs and tablets, and works well across the room too.</p>
-      <ul class="points" data-reveal style="--d:3">
-        <li><b>Your phone is the remote.</b> Scan a QR code and you get big buttons and the six stations. There's no app to install.</li>
-        <li><b>Sound modes that change the sound:</b> Car Speakers, Bass Boost and Club Night.</li>
+  <section class="feature flip" id="karaoke" aria-labelledby="karaoke-title">
+    <div class="shot"><div data-float="0.04"><img src="media/karaoke.jpg" alt="Karaoke mode: the line being sung lit in neon over a palm-lined sunset" width="1240" height="800" loading="lazy"></div></div>
+    <div class="text">
+      <h2 id="karaoke-title">Every song becomes a sing-along</h2>
+      <p>The lyrics fill the screen in big neon letters, and each line lights up as it's sung. The scene behind them moves with the music.</p>
+      <ul>
+        <li>Four scenes: Vice Sunset, Neon Skyline, Ocean Drive and Neon Signs.</li>
+        <li>Themes recolour the whole app, or follow the time of day.</li>
       </ul>
     </div>
-  </div>
-</div></section>
+  </section>
 
-<section class="alt" id="share"><div class="wrap">
-  <div class="center">
-    <p class="kicker" data-reveal>Share it</p>
-    <h2 data-reveal style="--d:1">Show off what you're playing</h2>
-    <p class="sub" data-reveal style="--d:2">One click turns the current song, or your whole week, into a neon picture for Instagram or Discord. It's saved to your Pictures folder and copied, ready to paste.</p>
-  </div>
-  <div class="gallery">
-    <figure data-reveal style="--d:0"><img src="media/share-card.png" alt="A Now playing card with the song, artist and a neon sunset" width="552" height="690" loading="lazy"><figcaption><b>Now playing cards:</b> the song, its cover and the scene, sized for Instagram.</figcaption></figure>
-    <figure data-reveal style="--d:1"><img src="media/wrapped.png" alt="Vice Wrapped: hours listened, top songs and artists for the week" width="552" height="690" loading="lazy"><figcaption><b>Vice Wrapped, any week:</b> your hours, top songs, streak and rank. <a href="wrapped-intro.html">Watch the intro</a></figcaption></figure>
-    <figure data-reveal style="--d:2"><img src="media/phone.png" alt="The phone remote, with big buttons and the six stations" width="400" height="1000" loading="lazy"><figcaption><b>The phone remote:</b> big buttons and the stations, on any phone on your Wi-Fi.</figcaption></figure>
-  </div>
+  <section class="feature" aria-labelledby="dash-title">
+    <div class="shot"><div data-float="0.04"><img src="media/dashboard.jpg" alt="Dashboard mode with a clock, a big cover and extra-large buttons" width="1240" height="800" loading="lazy"></div></div>
+    <div class="text">
+      <h2 id="dash-title">Big buttons, across the room</h2>
+      <p>Dashboard mode shows a clock, the cover and buttons you can hit without looking. It's made for a car PC or tablet, and works just as well in the kitchen.</p>
+      <ul>
+        <li>Scan a QR code and your phone becomes the remote. There's nothing to install.</li>
+        <li>Car Speakers, Bass Boost and Club Night change how it actually sounds.</li>
+      </ul>
+    </div>
+  </section>
 
-  <div class="extras">
-    <div class="card" data-reveal style="--d:0"><h3>Discord status</h3><p>Friends see "Listening to ViceTune" with the song, cover and time left.</p></div>
-    <div class="card" data-reveal style="--d:1"><h3>Winamp mini player</h3><p>A tiny player with classic skins and MilkDrop visuals.</p></div>
-    <div class="card" data-reveal style="--d:2"><h3>Works with Windows</h3><p>Media keys, headphone buttons, the lock screen and taskbar buttons all work.</p></div>
-  </div>
-</div></section>
+  <section class="share" aria-labelledby="share-title">
+    <div class="share-head">
+      <h2 id="share-title">Made to be shared</h2>
+      <p>One click turns the song you're playing, or your whole week, into a picture for Instagram or Discord. It's saved to Pictures and copied, ready to paste.</p>
+    </div>
+    <div class="cards">
+      <figure><img src="media/share-card.png" alt="A Now playing card with the song, artist and a neon sunset" width="552" height="690" loading="lazy"><figcaption><b>Now playing.</b> The song, its cover and the scene, sized for Instagram.</figcaption></figure>
+      <figure><img src="media/wrapped.png" alt="Vice Wrapped: hours listened, top songs and artists for the week" width="552" height="690" loading="lazy"><figcaption><b>Vice Wrapped, any week.</b> Your hours, top songs, streak and rank. <a href="wrapped-intro.html">Watch the intro</a></figcaption></figure>
+      <figure><img src="media/phone.png" alt="The phone remote, with big buttons and the six stations" width="400" height="1000" loading="lazy"><figcaption><b>The phone remote.</b> On any phone on your Wi-Fi.</figcaption></figure>
+    </div>
+  </section>
 
-<section id="light"><div class="wrap">
-  <p class="kicker" data-reveal>Under the hood</p>
-  <h2 data-reveal style="--d:1">Small, fast and kind to your PC</h2>
-  <p class="sub" data-reveal style="--d:2">ViceTune is written in Rust and draws its own screens. The official Spotify app runs on a built-in copy of the Chromium browser (<a href="https://engineering.atspotify.com/2021/4/building-the-future-of-our-desktop-apps">Spotify Engineering</a>), which brings a whole browser engine and its helper processes with it.</p>
-  <div class="stats">
-    <div class="card stat" data-reveal style="--d:0"><div class="big">~15 MB</div><p>The whole download.</p></div>
-    <div class="card stat" data-reveal style="--d:1"><div class="big">No browser</div><p>A native app, drawn on your graphics card.</p></div>
-    <div class="card stat" data-reveal style="--d:2"><div class="big">No admin</div><p>Installs just for you, with no administrator password.</p></div>
-  </div>
-  <details class="measure" data-reveal>
-    <summary>Measure it against Spotify on your own PC</summary>
-    <p>This script opens each app, times how long its window takes to appear, adds up the memory of all its processes and checks the disk space each one uses. Close both apps first, then run:</p>
-    <pre>powershell -ExecutionPolicy Bypass -File compare-with-spotify.ps1 -Runs 3</pre>
-    <p><a href="https://github.com/AperTureGX/vicetune/blob/main/tools/compare-with-spotify.ps1">Get the script</a>. It prints a table and saves it as <code>compare-results.md</code>.</p>
-  </details>
-</div></section>
+  <section class="spec" id="specs" aria-labelledby="spec-title">
+    <div class="intro-text">
+      <h2 id="spec-title">Small enough to forget it's running</h2>
+      <p>ViceTune is written in Rust and draws its own screens. The official Spotify app runs inside a built-in copy of the Chromium browser (<a href="https://engineering.atspotify.com/2021/4/building-the-future-of-our-desktop-apps">Spotify Engineering</a>), so it carries a whole browser engine with it.</p>
+      <details>
+        <summary>Compare them on your PC</summary>
+        <p>Close both apps, then run this script. It times how long each window takes to open and adds up memory and disk space.</p>
+        <pre>powershell -ExecutionPolicy Bypass -File compare-with-spotify.ps1 -Runs 3</pre>
+        <p><a href="https://github.com/AperTureGX/vicetune/blob/main/tools/compare-with-spotify.ps1">Get the script</a>. It saves the results as compare-results.md.</p>
+      </details>
+    </div>
+    <dl>
+      <dt>Download</dt><dd>About 15 MB</dd>
+      <dt>Built with</dt><dd>Rust, drawn on your graphics card. No browser inside.</dd>
+      <dt>Installs</dt><dd>Just for you, with no administrator password</dd>
+      <dt>Updates</dt><dd>Downloads, checks the signature and installs in the background</dd>
+      <dt>Works with</dt><dd>Media keys, headphone buttons, the lock screen, taskbar buttons and Discord status</dd>
+      <dt>Also inside</dt><dd>A Winamp-style mini player with classic skins and MilkDrop visuals</dd>
+      <dt>Needs</dt><dd>Windows and a Spotify Premium account</dd>
+      <dt>Licence</dt><dd>MIT, open source on <a href="https://github.com/AperTureGX/vicetune">GitHub</a></dd>
+    </dl>
+  </section>
+</div>
 
-<section class="alt" id="start"><div class="wrap">
-  <div class="center">
-    <p class="kicker" data-reveal>Get started</p>
-    <h2 data-reveal style="--d:1">Up and running in a few minutes</h2>
-    <p class="sub" data-reveal style="--d:2">You need Windows and a Spotify Premium account. The first sign-in takes a few minutes of setup, and you only do it once.</p>
-  </div>
+<section class="paper" id="setup" aria-labelledby="setup-title"><div class="wrap">
+  <h2 id="setup-title">Setting it up</h2>
+  <p class="lede">It takes a few minutes the first time, and you only do it once.</p>
   <ol class="steps">
-    <li class="card" data-reveal style="--d:0">
-      <h3>Download and install</h3>
-      <p>Get the setup file from the latest release and run it. It installs just for you, adds a desktop shortcut and keeps itself up to date.</p>
-      <p class="note">Windows may say "Windows protected your PC", because the app isn't code-signed yet. Choose <b>More info → Run anyway</b>.</p>
+    <li>
+      <h3>Install it</h3>
+      <p>Download the setup file and run it. It installs just for you and adds a desktop shortcut.</p>
+      <p class="aside">Windows may say "Windows protected your PC" because the app isn't code-signed. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
     </li>
-    <li class="card" data-reveal style="--d:1">
-      <h3>Connect your Spotify</h3>
-      <p>Create a free app key on Spotify's developer site and paste its Client ID into ViceTune. Then sign in on Spotify's own page.</p>
-      <p class="note"><a href="https://github.com/AperTureGX/vicetune#first-start-once">Step-by-step guide</a>. Your password goes to Spotify, never to ViceTune.</p>
+    <li>
+      <h3>Connect Spotify</h3>
+      <p>Create a free app key on Spotify's developer site, paste its Client ID into ViceTune, then sign in on Spotify's own page.</p>
+      <p class="aside"><a href="https://github.com/AperTureGX/vicetune#first-start-once">Follow the guide</a>. Your password goes to Spotify, never to ViceTune.</p>
     </li>
-    <li class="card" data-reveal style="--d:2">
+    <li>
       <h3>Press play</h3>
-      <p>Choose <b>Set up playback here</b> in the device menu, then open the car button for the radio and karaoke.</p>
-      <p class="note">Start with VICE 101.5.</p>
+      <p>Choose <b>Set up playback here</b> in the device menu. Then open the car button for the radio and karaoke.</p>
     </li>
   </ol>
-</div></section>
 
-<section id="faq"><div class="wrap">
-  <div class="center">
-    <p class="kicker" data-reveal>Questions</p>
-    <h2 data-reveal style="--d:1">Good to know</h2>
-  </div>
-  <div class="faq">
-    <details data-reveal style="--d:0"><summary>Is ViceTune really free?</summary><p>Yes. ViceTune is free and open source under the MIT licence, with no ads and no account of its own. Playing music needs a Spotify Premium subscription, which you pay to Spotify.</p></details>
-    <details data-reveal style="--d:1"><summary>Why do I need Spotify Premium?</summary><p>Spotify only lets other apps play music for Premium accounts. With a free Spotify account, ViceTune can't play songs.</p></details>
-    <details data-reveal style="--d:2"><summary>Why does Windows warn me when I install it?</summary><p>Windows shows that warning for apps that aren't code-signed, which costs money every year. The code is public on GitHub, each release is built there automatically, and updates are signature-checked before they install. Choose <b>More info → Run anyway</b>.</p></details>
-    <details data-reveal style="--d:3"><summary>Is my Spotify login safe?</summary><p>You sign in on Spotify's own website, so ViceTune never sees your password. It only gets a key that lets it play and browse your music, and you can remove that key in your Spotify account at any time.</p></details>
-    <details data-reveal style="--d:4"><summary>Does it replace the Spotify app?</summary><p>It can. Your playlists, likes, library and search all work. You can also keep both and use whichever you like, or use ViceTune as a remote for music playing on another device.</p></details>
-    <details data-reveal style="--d:5"><summary>Does it work on Mac, Linux or my phone?</summary><p>Ready-made downloads are for Windows. Your phone works as a remote while ViceTune runs on your PC. If you're technical, you can build ViceTune yourself from the source code on other systems.</p></details>
-    <details data-reveal style="--d:6"><summary>Is this made by Spotify?</summary><p>No. ViceTune is an independent project by AperTureGX. It isn't affiliated with or endorsed by Spotify.</p></details>
+  <div class="faq" id="faq">
+    <h2>Questions</h2>
+    <div class="faq-list">
+      <details><summary>Is it really free?</summary><p>Yes. ViceTune is free and open source, with no ads and no account of its own. Playing music needs Spotify Premium, which you pay to Spotify.</p></details>
+      <details><summary>Why do I need Spotify Premium?</summary><p>Spotify only lets other apps play music for Premium accounts. With a free account, ViceTune can't play songs.</p></details>
+      <details><summary>Why does Windows warn me when I install it?</summary><p>Windows warns about apps that aren't code-signed, which costs money every year. The code is public, each release is built on GitHub, and updates are signature-checked before they install.</p></details>
+      <details><summary>Is my Spotify login safe?</summary><p>You sign in on Spotify's own website, so ViceTune never sees your password. You can remove its access in your Spotify account at any time.</p></details>
+      <details><summary>Does it replace the Spotify app?</summary><p>It can. Your playlists, likes, library and search all work. You can also keep both, or use ViceTune to control music playing on another device.</p></details>
+      <details><summary>Does it work on Mac, Linux or my phone?</summary><p>Downloads are for Windows. Your phone works as a remote while ViceTune runs on your PC. If you're technical, you can build it from the source code on other systems.</p></details>
+      <details><summary>Is it made by Spotify?</summary><p>No. ViceTune is an independent project by AperTureGX and isn't affiliated with or endorsed by Spotify.</p></details>
+    </div>
   </div>
 </div></section>
 
+<section class="final" aria-labelledby="final-title">
+  <div class="final-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <h2 id="final-title">Tune in tonight.</h2>
+    <p>Download ViceTune, sign in with Spotify and press VICE 101.5.</p>
+    <a class="btn btn-primary" href="https://github.com/AperTureGX/vicetune/releases/latest">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></svg>
+      Download for Windows</a>
+    <small>Free for Windows. Needs Spotify Premium.</small>
+  </div>
+</section>
 </main>
 
-<section class="final"><div class="wrap">
-  <h2 data-reveal style="--d:1">Turn it up.</h2>
-  <p class="lead">Download ViceTune, sign in with Spotify, and tune in to VICE 101.5.</p>
-  <a class="button primary" data-reveal style="--d:3" href="https://github.com/AperTureGX/vicetune/releases/latest">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></svg>
-    Download for Windows</a>
-  <p class="fine">Free · About 15 MB · Needs Spotify Premium</p>
-</div></section>
-
 <footer><div class="wrap">
-  <span>Made by <a href="https://github.com/AperTureGX">AperTureGX</a> · <a href="https://github.com/AperTureGX/vicetune">Source on GitHub</a></span>
-  <span>ViceTune is not affiliated with or endorsed by Spotify. Spotify is a trademark of Spotify AB.</span>
+  <span>Made by <a href="https://github.com/AperTureGX">AperTureGX</a>. <a href="https://github.com/AperTureGX/vicetune">Source code</a></span>
+  <span>Not affiliated with or endorsed by Spotify. Spotify is a trademark of Spotify AB.</span>
 </div></footer>
+
 <script>
   (function () {
     var d = document.documentElement;
     var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // Intro glow: a soft light that drifts and changes shape behind ribbed glass,
-    // then gathers into the middle while the glass clears for the logo
     function startGlow() {
       var intro = document.querySelector(".intro");
       var c = intro && intro.querySelector("canvas");
@@ -518,44 +508,71 @@
       })(t0);
       setTimeout(function () { intro.style.visibility = "hidden"; }, 8000);
     }
+    // ---- The radio ----
+    var LO = 87.5, HI = 108;
+    var radio = document.querySelector(".radio");
+    var main = document.getElementById("lcd-main"), sub = document.getElementById("lcd-sub");
+    var buttons = Array.prototype.slice.call(document.querySelectorAll(".preset"));
+    var marks = Array.prototype.slice.call(document.querySelectorAll(".mark"));
+    var current = LO, raf = 0;
+    function pos(f) { return ((f - LO) / (HI - LO) * 100).toFixed(2) + "%"; }
+    function tune(btn, instant) {
+      var f = parseFloat(btn.dataset.freq), name = btn.dataset.name, genre = btn.dataset.genre, color = btn.dataset.color;
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      marks.forEach(function (m) { m.classList.toggle("on", m.dataset.freq === btn.dataset.freq); });
+      radio.style.setProperty("--x", pos(f));
+      radio.style.setProperty("--glow", color);
+      cancelAnimationFrame(raf);
+      if (instant || reduce) { current = f; main.textContent = name + " " + f.toFixed(1); sub.textContent = genre; return; }
+      var from = current, t0 = performance.now(), dur = 1200;
+      sub.textContent = "TUNING";
+      (function step(now) {
+        var x = Math.min(1, (now - t0) / dur), e = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        current = from + (f - from) * e;
+        main.textContent = "FM " + current.toFixed(1);
+        if (x < 1) raf = requestAnimationFrame(step);
+        else { main.textContent = name + " " + f.toFixed(1); sub.textContent = genre; }
+      })(t0);
+    }
+    buttons.forEach(function (b) { b.addEventListener("click", function () { tune(b); }); });
+    var vice = buttons[0];
+    tune(vice, true);
+    function sweepIn() {
+      if (reduce) return;
+      current = LO; radio.style.transition = "none";
+      radio.style.setProperty("--x", pos(LO));
+      requestAnimationFrame(function () { requestAnimationFrame(function () { radio.style.transition = ""; tune(vice); }); });
+    }
 
-    // Intro: plays once per visit, any click or key skips it
+    // ---- Intro: once per visit; any click, key or scroll skips it ----
     function finish() {
       if (d.classList.contains("intro-done")) return;
       d.classList.add("intro-done");
       try { sessionStorage.setItem("vt-intro", "1"); } catch (e) {}
-      setTimeout(function () { var bg = document.querySelector(".hero-bg"); if (bg) bg.classList.add("settled"); }, 2600);
+      setTimeout(sweepIn, 700);
     }
     if (!d.classList.contains("intro-done")) {
-      var t = setTimeout(finish, 4300);
       startGlow();
+      var t = setTimeout(finish, 4300);
       ["click", "keydown", "wheel", "touchstart"].forEach(function (ev) {
         addEventListener(ev, function () { clearTimeout(t); finish(); }, { once: true, passive: true });
       });
     } else {
-      var bg0 = document.querySelector(".hero-bg"); if (bg0) bg0.classList.add("settled");
+      setTimeout(sweepIn, 500);
     }
 
-    // Scroll reveals
-    var items = document.querySelectorAll("[data-reveal]");
-    if (reduce || !("IntersectionObserver" in window)) {
-      items.forEach(function (el) { el.classList.add("in"); });
-    } else {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
-      items.forEach(function (el) { io.observe(el); });
-    }
-
-    // Gentle depth: the hero art drifts slower than the page, screenshots float a little
+    // ---- Slow depth while scrolling: the scene drifts, big screenshots float a little ----
     if (reduce) return;
-    var bg = document.querySelector(".hero-bg");
+    var bg = document.querySelector(".scene-bg");
     var floats = Array.prototype.slice.call(document.querySelectorAll("[data-float]"));
     var ticking = false;
     function update() {
       ticking = false;
-      var y = scrollY, vh = innerHeight;
-      if (bg && y < vh * 1.5 && bg.classList.contains("settled")) bg.style.transform = "translate3d(0," + (y * 0.25).toFixed(1) + "px,0)";
+      var vh = innerHeight;
+      if (bg) {
+        var r = bg.parentNode.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < vh) bg.style.transform = "translate3d(0," + (-(r.top) * 0.18).toFixed(1) + "px,0)";
+      }
       floats.forEach(function (el) {
         var r = el.parentNode.getBoundingClientRect();
         if (r.bottom < -100 || r.top > vh + 100) return;
