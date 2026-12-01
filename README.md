@@ -14,6 +14,20 @@ The `.zip` next to it is a portable copy: unzip it anywhere and run `vicetune.ex
 
 Every change pushed to `main` is built by GitHub Actions (`.github/workflows/windows.yml`) and published as a new numbered release. ViceTune checks for new releases itself, downloads the update, checks its signature, and installs it: an installed copy runs the new setup silently in the background, a portable copy replaces itself. You never have to download it again. **Settings → Updates** has the switch for automatic updates and a **Check for updates** button.
 
+
+## ViceTune on iPhone (preview)
+
+An early iPhone build is published as a pre-release named **ViceTune for iPhone (preview)**: download **ViceTune.ipa** from the [releases page](https://github.com/AperTureGX/vicetune/releases). It isn't in the App Store, so you install it yourself from your PC with your own Apple ID:
+
+1. On your Windows PC, install [Sideloadly](https://sideloadly.io) (or AltStore), and connect your iPhone with a cable.
+2. Drag **ViceTune.ipa** into Sideloadly, enter your Apple ID, and press **Start**. A spare Apple ID is fine.
+3. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode** (it restarts), then trust your Apple ID under **Settings → General → VPN & Device Management**.
+4. Open ViceTune and sign in with Spotify.
+
+With a free Apple ID, sideloaded apps stop opening after 7 days until you install them again (AltStore and SideStore can refresh them for you); with a paid Apple Developer account they last a year. The iPhone build is built from the `ios` branch by `.github/workflows/ios.yml`.
+
+This first build is the desktop app on a phone screen. Not on iPhone: MilkDrop, the car radio's separate window, Discord status, the AI DJ's voice program, choosing local files, and in-app updates.
+
 ## First start (once)
 
 1. On the [Spotify developer dashboard](https://developer.spotify.com/dashboard), click **Create app**. The account that registers it needs Spotify Premium.
