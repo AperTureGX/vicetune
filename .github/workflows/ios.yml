@@ -1,0 +1,38 @@
+name: Build ViceTune for iPhone
+
+# Builds ViceTune for iPhone (arm64) on macOS. Until the iPhone port
+# compiles, this checks every crate and reports all errors at once.
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  ios:
+    name: iPhone (arm64)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust for iPhone
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+
+      - name: Check every crate for iPhone
+        run: cargo check --target aarch64-apple-ios --no-default-features --keep-going --message-format short 2>&1 | tee check.log; exit ${PIPESTATUS[0]}
+        shell: bash
