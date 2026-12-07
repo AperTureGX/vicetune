@@ -558,6 +558,7 @@ pub struct App {
     pub achievement_popups: std::collections::VecDeque<&'static str>,
     pub achievement_shown: Option<(&'static str, Instant)>,
     pub show_achievements: bool,
+    pub show_vice_settings: bool,
     /// The town being typed in the Radio DJ window.
     pub weather_input: String,
     /// The endless queue: the song it last looked at, the one it has
@@ -1352,6 +1353,7 @@ impl App {
             achievement_popups: std::collections::VecDeque::new(),
             achievement_shown: None,
             show_achievements: false,
+            show_vice_settings: false,
             weather_input: String::new(),
             endless_checked: None,
             endless_fed: None,
@@ -3366,7 +3368,7 @@ impl App {
                             let songs: Vec<(String, String)> = songs
                                 .iter()
                                 .filter(|track| track.uri != playing && !recent.contains(track.uri.as_str()))
-                                .take(10)
+                                .take(usize::from(self.settings.endless_count.clamp(1, 50)))
                                 .map(|track| (track.uri.clone(), track.name.clone()))
                                 .collect();
                             if !songs.is_empty() {
@@ -6046,7 +6048,11 @@ impl App {
         } else {
             Vec::new()
         };
-        let palette = self.now_playing_palette().map(<[[u8; 3]]>::to_vec);
+        let palette = self
+            .now_playing_palette()
+            .filter(|_| self.settings.neon_from_cover)
+            .map(<[[u8; 3]]>::to_vec);
+        self.vibe.strength = self.settings.beat_strength.clamp(0.0, 2.0);
         self.weather
             .update(&self.settings.weather_city, self.settings.weather_fahrenheit);
         self.vibe
@@ -6315,12 +6321,11 @@ impl App {
             year: None,
         };
         let _ = previous;
-        let notes = crate::dj::listener_notes(
-            self.plays.plays(),
-            &next.artist,
-            jiff::Timestamp::now(),
-            self.weather.now.as_ref(),
-        );
+        let notes = if self.settings.dj_memory {
+            crate::dj::listener_notes(self.plays.plays(), &next.artist, jiff::Timestamp::now(), self.weather.now.as_ref())
+        } else {
+            Vec::new()
+        };
         crate::dj::prepare_ai_line(&cache, &key, &voice, hour, Some(current), next, notes);
     }
 
@@ -14607,6 +14612,10 @@ impl App {
             }
             Action::ShowPhoneRemote => self.show_remote = true,
             Action::ShowAchievements => self.show_achievements = true,
+            Action::ShowViceSettings => {
+                self.show_vice_settings = true;
+                self.weather_input = self.settings.weather_city.clone();
+            }
             Action::SetEndless(on) => {
                 self.settings.endless = on;
                 self.endless_fed = None;

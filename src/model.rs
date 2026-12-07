@@ -1450,6 +1450,8 @@ pub enum Action {
     ShowRadioDj,
     /// Opens the list of ViceTune achievements.
     ShowAchievements,
+    /// Opens the ViceTune settings window.
+    ShowViceSettings,
     /// Turns the endless queue on or off.
     SetEndless(bool),
     /// The pointer or a key on a view of a Windows Media Player skin.

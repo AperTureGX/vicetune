@@ -41,8 +41,8 @@ const W: f32 = 1000.0;
 const H: f32 = 307.0;
 /// The radio window's width when first opened, and the range it resizes in.
 pub const DEFAULT_WIDTH: f32 = 960.0;
-const MIN_WIDTH: f32 = 420.0;
-const MAX_WIDTH: f32 = 2600.0;
+pub const MIN_WIDTH: f32 = 420.0;
+pub const MAX_WIDTH: f32 = 2600.0;
 
 /// The radio window's size on screen for a width; the height keeps the
 /// head unit's proportions.
@@ -175,6 +175,9 @@ pub struct CarState {
     pub geometry: fastframe_shell::window::Geometry,
     /// A resize under way: the width and pointer x where the drag began.
     resizing: Option<(f32, f32)>,
+    /// The width last asked of the window, to follow the setting when it
+    /// changes elsewhere (ViceTune settings).
+    asked_width: Option<f32>,
     power: bool,
     /// When the power-off goodbye ends and the lights go out.
     off_at: Option<Instant>,
@@ -216,6 +219,7 @@ impl Default for CarState {
             open: false,
             geometry: Default::default(),
             resizing: None,
+            asked_width: None,
             power: true,
             off_at: None,
             boot: None,
@@ -482,6 +486,12 @@ fn draw(app: &mut App, car: &mut CarState, ui: &mut Ui) {
     let grip = ui
         .interact(grip_rect, Id::new("vicetune-car-resize"), Sense::drag())
         .on_hover_cursor(egui::CursorIcon::ResizeNwSe);
+    if car.resizing.is_none() && car.asked_width != Some(app.settings.car_width) {
+        if car.asked_width.is_some() {
+            resize_window(&ctx, app.settings.car_width);
+        }
+        car.asked_width = Some(app.settings.car_width);
+    }
     if grip.drag_started() {
         if let Some(pointer) = grip.interact_pointer_pos() {
             car.resizing = Some((app.settings.car_width, pointer.x));
@@ -1434,7 +1444,7 @@ fn paint_display(
         painter.text(g.p(x, 104.0), Align2::LEFT_CENTER, label, theme::bold(g.s(7.5)), indicator(on));
     }
     // The temperature outside, as car stereos show it.
-    if awake && let Some(weather) = &app.weather.now {
+    if awake && app.settings.car_temperature && let Some(weather) = &app.weather.now {
         painter.text(g.p(640.0, 104.0), Align2::CENTER_CENTER, weather.temperature_text(), theme::bold(g.s(7.5)), indicator(true));
     }
 

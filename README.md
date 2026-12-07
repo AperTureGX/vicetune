@@ -140,6 +140,8 @@ While the Discord app is open on the same computer, your profile shows **Listeni
 
 ## It feels alive
 
+Everything below can be adjusted in **ViceTune settings**: the car button → ViceTune settings, or Settings → Appearance → ViceTune settings. It has tabs for Look, Motion & beat, Weather & sky, Radio & DJs, Achievements, Home & queue, and Phone & Discord, plus *Reset to defaults*.
+
 - **Colours from the cover.** The neon glow, the player bar's edge, the scenes and the visualizer take the most vivid colour of the playing song's cover, and fade into the next song's colour when it changes. (A Neon theme, when one is chosen, keeps its own colours.)
 - **The cover behind everything.** The playing song's cover, softened, fills the background behind the pages. It drifts slowly, swells on every beat, and crossfades into the next song's cover. Turn it off in Settings → Appearance → Cover background.
 - **Moves with the beat.** ViceTune hears the kick drum in what is playing on your computer: the play button's ring, the player bar's neon edge, the car radio's display, the karaoke words and the Home station tiles all pulse with it.

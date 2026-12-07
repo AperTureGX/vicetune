@@ -14,6 +14,7 @@ mod keys;
 pub mod library;
 pub mod login;
 pub mod extras;
+pub mod vice_settings;
 mod karaoke;
 mod dashboard;
 mod lyrics;
@@ -99,6 +100,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     extras::remote_window(app, ctx);
     extras::radio_dj_window(app, ctx);
     extras::achievements(app, ctx);
+    vice_settings::window(app, ctx);
     extras::handle_capture(app, ctx);
     if app.extra_view.is_some() {
         extras::show(app, ui);
@@ -392,7 +394,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         // A new page slides in from the side and fades up.
-                        let shown = page_arrival(ui.ctx(), &page_key);
+                        let shown = if app.settings.page_slide { page_arrival(ui.ctx(), &page_key) } else { 1.0 };
                         ui.set_opacity(0.35 + 0.65 * shown);
                         let slide = egui::emath::TSTransform::from_translation(vec2(36.0 * (1.0 - shown), 0.0));
                         ui.with_visual_transform(slide, |ui| match page {
@@ -456,7 +458,7 @@ fn cover_backdrop(app: &mut App, ui: &egui::Ui, rect: egui::Rect) {
     if let Some(texture) = &texture {
         ctx.data_mut(|data| data.insert_temp(current_id, texture.clone()));
     }
-    let reduced = crate::motion::reduced(&ctx);
+    let reduced = crate::motion::reduced(&ctx) || !app.settings.backdrop_motion;
     let pulse = if now.playing && !reduced { app.vibe.pulse() } else { 0.0 };
     let fade_in = ((time - shown.since) / 1.2).clamp(0.0, 1.0) as f32;
     if fade_in < 1.0 {
@@ -492,6 +494,9 @@ fn cover_backdrop(app: &mut App, ui: &egui::Ui, rect: egui::Rect) {
     // little on each beat so the cover breathes through.
     let window = app.palette.window;
     let (top, bottom) = if app.palette.dark { (0.62, 0.86) } else { (0.72, 0.9) };
+    // Strength scales how much of the cover shows through the veil.
+    let strength = app.settings.backdrop_strength.clamp(0.25, 2.0);
+    let (top, bottom) = (1.0 - (1.0 - top) * strength, 1.0 - (1.0 - bottom) * strength);
     let lift = 0.10 * pulse;
     let mut mesh = egui::Mesh::default();
     let veil = |k: f32| Color32::from_rgba_unmultiplied(window.r(), window.g(), window.b(), ((k - lift).clamp(0.0, 1.0) * 255.0) as u8);

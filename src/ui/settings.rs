@@ -1372,6 +1372,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 "Show the playing song's cover, softened, behind the pages, moving with the beat.",
             ),
         ),
+        RowText::new(
+            gettext(locale, "ViceTune settings"),
+            gettext(
+                locale,
+                "Everything ViceTune adds in one place: colours, beat, motion, weather, DJs, achievements, Home and the queue.",
+            ),
+        ),
     ];
     for index in [8, 9, 10] {
         appearance_rows[index].available &= visualizers;
@@ -1555,6 +1562,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         .changed()
                     {
                         changed = true;
+                    }
+                },
+            );
+            filtered_row(
+                ui,
+                &palette,
+                &needle,
+                &appearance,
+                &appearance_rows[16],
+                |ui| {
+                    if theme::soft_button(ui, &palette, Some(Icon::Settings), &gettext(locale, "Open"), false).clicked() {
+                        app.actions.push(Action::ShowViceSettings);
                     }
                 },
             );

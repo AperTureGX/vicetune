@@ -662,6 +662,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                             (Icon::Smartphone, gettext(locale, "Phone remote").to_string(), Action::ShowPhoneRemote),
                             (Icon::Headphones, gettext(locale, "Radio DJ").to_string(), Action::ShowRadioDj),
                             (Icon::Sparkles, gettext(locale, "Achievements").to_string(), Action::ShowAchievements),
+                            (Icon::Settings, gettext(locale, "ViceTune settings").to_string(), Action::ShowViceSettings),
                         ]);
                         for (icon, label, action) in items {
                             if super::widgets::menu_item(ui, &palette, Some(icon), &label) {

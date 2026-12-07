@@ -618,7 +618,9 @@ pub fn backdrop(app: &mut crate::app::App, ui: &egui::Ui, rect: Rect) -> bool {
     }
     wash(&painter, rect, app.vibe.neon(), if sounding { app.vibe.pulse() } else { 0.0 });
     let weather = app.weather.now.clone();
-    let falling = atmosphere(&painter, rect, weather.as_ref(), audio.time);
+    let weather = weather.filter(|_| app.settings.weather_scenes);
+    let sky = Atmosphere { real_sky: app.settings.real_sky, moon: app.settings.show_moon };
+    let falling = atmosphere(&painter, rect, weather.as_ref(), audio.time, sky);
     sounding || falling || !app.player_bar_analyser.settled()
 }
 
@@ -626,14 +628,31 @@ pub fn backdrop(app: &mut crate::app::App, ui: &egui::Ui, rect: Rect) -> bool {
 /// time of day, the moon in its real phase at night, and rain, snow, fog
 /// or a storm when that is the weather where you are. Returns whether
 /// something is falling, so the frames keep coming.
-pub fn atmosphere(painter: &Painter, rect: Rect, weather: Option<&crate::weather::Now>, time: f32) -> bool {
+/// Which parts of the sky to draw, from the settings.
+#[derive(Clone, Copy)]
+pub struct Atmosphere {
+    pub real_sky: bool,
+    pub moon: bool,
+}
+
+pub fn atmosphere(
+    painter: &Painter,
+    rect: Rect,
+    weather: Option<&crate::weather::Now>,
+    time: f32,
+    options: Atmosphere,
+) -> bool {
     use crate::weather::{Sky, darkness, moon_phase};
     let local = jiff::Zoned::now();
     let hour = local.hour() as f32 + local.minute() as f32 / 60.0;
     let dark = darkness(hour);
+    if !options.real_sky && !options.moon && weather.is_none() {
+        return false;
+    }
     let h = rect.height();
     // Night: a deep blue settles over the sky; day lifts it a little.
-    if dark > 0.0 {
+    if !options.real_sky {
+    } else if dark > 0.0 {
         let mut mesh = Mesh::default();
         shaded(&mut mesh, rect, fade(Color32::from_rgb(4, 6, 24), 0.55 * dark), fade(Color32::from_rgb(4, 6, 24), 0.15 * dark));
         painter.add(mesh);
@@ -646,7 +665,7 @@ pub fn atmosphere(painter: &Painter, rect: Rect, weather: Option<&crate::weather
     let sky = weather.map(|now| now.sky);
     let overcast = matches!(sky, Some(Sky::Cloudy | Sky::Fog | Sky::Rain | Sky::Storm | Sky::Snow | Sky::Drizzle));
     // The moon, in tonight's phase, when the sky is dark and clear enough.
-    if dark > 0.35 && !matches!(sky, Some(Sky::Rain | Sky::Storm | Sky::Fog)) {
+    if options.moon && dark > 0.35 && !matches!(sky, Some(Sky::Rain | Sky::Storm | Sky::Fog)) {
         let seconds = jiff::Timestamp::now().as_second() as f64;
         let (lit, waxing) = moon_phase(seconds);
         let alpha = (dark - 0.35) / 0.65 * if overcast { 0.45 } else { 1.0 };

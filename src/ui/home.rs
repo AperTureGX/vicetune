@@ -66,6 +66,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 /// ready.
 fn for_you(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
+    let (cards, stations) = (app.settings.home_for_you, app.settings.home_stations);
     let neon = app.vibe.neon();
     let pulse = if app.now_playing().is_some_and(|now| now.playing) { app.vibe.pulse() } else { 0.0 };
     // The newest play, unless it is what is playing now.
@@ -77,7 +78,7 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
         .filter_map(|play| Some((play.played_at.as_deref()?.parse::<jiff::Timestamp>().ok()?, play)))
         .max_by_key(|(at, _)| *at)
         .map(|(_, play)| play.clone())
-        .filter(|play| playing_uri.as_deref() != Some(play.track.uri.as_str()) && !play.track.uri.is_empty());
+        .filter(|play| cards && playing_uri.as_deref() != Some(play.track.uri.as_str()) && !play.track.uri.is_empty());
     let week_ago = jiff::Timestamp::now().as_second() - 7 * 86_400;
     let this_week = app
         .plays
@@ -90,7 +91,7 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
                 .is_some_and(|at| at.as_second() > week_ago)
         })
         .count();
-    let wrapped_ready = this_week >= 10;
+    let wrapped_ready = cards && this_week >= 10;
 
     let card = |ui: &mut egui::Ui, size: Vec2, accent: egui::Color32, title: &str, line: &str, icon: Icon| {
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
@@ -144,6 +145,9 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
         ui.add_space(12.0);
     }
 
+    if !stations {
+        return;
+    }
     // The stations, the ones on air or tuned before first.
     let on_air = app.on_air.as_ref().map(|on_air| on_air.station);
     let mut order: Vec<usize> = (0..crate::radio::STATIONS.len()).collect();

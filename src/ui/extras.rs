@@ -617,12 +617,11 @@ pub fn radio_dj_window(app: &mut App, ctx: &egui::Context) {
                 .clicked()
                 && let (Some(key), Some(voice), Some(song)) = (app.ai_key.clone(), voice, song)
             {
-                let notes = crate::dj::listener_notes(
-                    app.plays.plays(),
-                    &song.artist,
-                    jiff::Timestamp::now(),
-                    app.weather.now.as_ref(),
-                );
+                let notes = if app.settings.dj_memory {
+                    crate::dj::listener_notes(app.plays.plays(), &song.artist, jiff::Timestamp::now(), app.weather.now.as_ref())
+                } else {
+                    Vec::new()
+                };
                 crate::dj::test_ai(&cache, &key, &voice, crate::util::local_hour(), song, notes);
             }
             match crate::dj::ai_status() {
@@ -693,8 +692,12 @@ pub fn achievements(app: &mut App, ctx: &egui::Context) {
     if app.achievement_shown.is_none_or(|(_, at)| at.elapsed().as_secs_f32() > SHOWN)
         && let Some(next) = app.achievement_popups.pop_front()
     {
-        app.achievement_shown = Some((next, std::time::Instant::now()));
-        crate::sink::play_static(250);
+        if app.settings.achievement_popups {
+            app.achievement_shown = Some((next, std::time::Instant::now()));
+            if app.settings.achievement_sound {
+                crate::sink::play_static(250);
+            }
+        }
     }
     if let Some((id, at)) = app.achievement_shown {
         let age = at.elapsed().as_secs_f32();

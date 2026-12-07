@@ -90,6 +90,38 @@ pub enum DjTalk {
     Often,
 }
 
+impl Settings {
+    /// Puts every ViceTune extra back as it first was, leaving Spotify,
+    /// playback and everything else alone. Achievements are kept.
+    pub fn reset_vicetune(&mut self) {
+        let fresh = Self::default();
+        self.cover_backdrop = fresh.cover_backdrop;
+        self.backdrop_strength = fresh.backdrop_strength;
+        self.backdrop_motion = fresh.backdrop_motion;
+        self.neon_from_cover = fresh.neon_from_cover;
+        self.beat_strength = fresh.beat_strength;
+        self.page_slide = fresh.page_slide;
+        self.cover_zoom = fresh.cover_zoom;
+        self.title_marquee = fresh.title_marquee;
+        self.weather_scenes = fresh.weather_scenes;
+        self.real_sky = fresh.real_sky;
+        self.show_moon = fresh.show_moon;
+        self.car_temperature = fresh.car_temperature;
+        self.dj_memory = fresh.dj_memory;
+        self.achievement_popups = fresh.achievement_popups;
+        self.achievement_sound = fresh.achievement_sound;
+        self.home_for_you = fresh.home_for_you;
+        self.home_stations = fresh.home_stations;
+        self.endless_count = fresh.endless_count;
+        self.endless = fresh.endless;
+        self.vice_theme = fresh.vice_theme;
+        self.dj_talk = fresh.dj_talk;
+        self.crossfade_secs = fresh.crossfade_secs;
+        self.car_width = fresh.car_width;
+        self.accent_from_art = fresh.accent_from_art;
+    }
+}
+
 impl DjTalk {
     pub const ALL: [Self; 4] = [Self::Off, Self::Rarely, Self::Sometimes, Self::Often];
 
@@ -536,6 +568,34 @@ pub struct Settings {
     pub endless: bool,
     /// The playing cover, softened, behind the pages.
     pub cover_backdrop: bool,
+    /// How much of the cover shows through, 0.25 to 2 (1 is normal).
+    pub backdrop_strength: f32,
+    /// The cover background drifts and swells on the beat.
+    pub backdrop_motion: bool,
+    /// The neon glow, scenes and visualizer take the cover's colour.
+    pub neon_from_cover: bool,
+    /// How hard things pulse on the beat, 0 (still) to 2.
+    pub beat_strength: f32,
+    /// Smooth motion: pages slide in, new covers zoom, long titles scroll.
+    pub page_slide: bool,
+    pub cover_zoom: bool,
+    pub title_marquee: bool,
+    /// The weather in the scenes, the sky following the time of day, the
+    /// moon, and the temperature on the car radio.
+    pub weather_scenes: bool,
+    pub real_sky: bool,
+    pub show_moon: bool,
+    pub car_temperature: bool,
+    /// The AI DJ is told about your listening.
+    pub dj_memory: bool,
+    /// Achievement popups, and their sound.
+    pub achievement_popups: bool,
+    pub achievement_sound: bool,
+    /// Home: the "For you" cards and the stations row.
+    pub home_for_you: bool,
+    pub home_stations: bool,
+    /// How many songs the endless queue adds at a time.
+    pub endless_count: u8,
     pub weather_fahrenheit: bool,
     /// ViceTune achievements unlocked, by id, with when.
     pub achievements: std::collections::BTreeMap<String, i64>,
@@ -718,6 +778,23 @@ impl Default for Settings {
             weather_city: String::new(),
             endless: false,
             cover_backdrop: true,
+            backdrop_strength: 1.0,
+            backdrop_motion: true,
+            neon_from_cover: true,
+            beat_strength: 1.0,
+            page_slide: true,
+            cover_zoom: true,
+            title_marquee: true,
+            weather_scenes: true,
+            real_sky: true,
+            show_moon: true,
+            car_temperature: true,
+            dj_memory: true,
+            achievement_popups: true,
+            achievement_sound: true,
+            home_for_you: true,
+            home_stations: true,
+            endless_count: 10,
             weather_fahrenheit: false,
             achievements: std::collections::BTreeMap::new(),
             tally: crate::achievements::Tally::default(),

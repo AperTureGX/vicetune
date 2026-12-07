@@ -20,6 +20,8 @@ pub struct Vibe {
     average: f32,
     pulse: f32,
     low: f32,
+    /// How hard the pulse is felt, from the settings: 0 still, 1 normal, 2 hard.
+    pub strength: f32,
 }
 
 impl Default for Vibe {
@@ -32,6 +34,7 @@ impl Default for Vibe {
             average: 0.0,
             pulse: 0.0,
             low: 0.0,
+            strength: 1.0,
         }
     }
 }
@@ -78,7 +81,7 @@ impl Vibe {
 
     /// The beat, 0 between kicks and near 1 on one.
     pub fn pulse(&self) -> f32 {
-        self.pulse.clamp(0.0, 1.0)
+        (self.pulse * self.strength).clamp(0.0, 1.0)
     }
 
     /// Whether the colour came from the cover (rather than ViceTune pink).

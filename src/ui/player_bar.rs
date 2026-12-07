@@ -496,7 +496,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
     };
 
     // A new song's cover zooms in gently, then breathes with the beat.
-    let zoom = cover_zoom(ui.ctx(), &now.uri) * (1.0 + 0.025 * if now.playing { app.vibe.pulse() } else { 0.0 });
+    let zoom = if app.settings.cover_zoom { cover_zoom(ui.ctx(), &now.uri) } else { 1.0 } * (1.0 + 0.025 * if now.playing { app.vibe.pulse() } else { 0.0 });
     super::widgets::playing_cover(
         ui,
         &palette,
@@ -575,8 +575,12 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
     );
     text_ui.set_clip_rect(info_rect.intersect(ui.clip_rect()));
     text_ui.spacing_mut().item_spacing.y = 2.0;
-    let title_response = marquee_link(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
-        .interact(drag_sense);
+    let title_response = if app.settings.title_marquee {
+        marquee_link(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
+    } else {
+        theme::link(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
+    }
+    .interact(drag_sense);
     if title_response.clicked() {
         if let Some(id) = &now.album_id {
             app.actions.push(Action::Open(Page::Album(id.clone())));
