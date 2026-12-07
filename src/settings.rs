@@ -534,6 +534,8 @@ pub struct Settings {
     pub weather_city: String,
     /// Endless queue: similar songs join the queue when it runs low.
     pub endless: bool,
+    /// The playing cover, softened, behind the pages.
+    pub cover_backdrop: bool,
     pub weather_fahrenheit: bool,
     /// ViceTune achievements unlocked, by id, with when.
     pub achievements: std::collections::BTreeMap<String, i64>,
@@ -715,6 +717,7 @@ impl Default for Settings {
             car_width: crate::ui::car_radio::DEFAULT_WIDTH,
             weather_city: String::new(),
             endless: false,
+            cover_backdrop: true,
             weather_fahrenheit: false,
             achievements: std::collections::BTreeMap::new(),
             tally: crate::achievements::Tally::default(),

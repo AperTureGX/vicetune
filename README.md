@@ -141,6 +141,7 @@ While the Discord app is open on the same computer, your profile shows **Listeni
 ## It feels alive
 
 - **Colours from the cover.** The neon glow, the player bar's edge, the scenes and the visualizer take the most vivid colour of the playing song's cover, and fade into the next song's colour when it changes. (A Neon theme, when one is chosen, keeps its own colours.)
+- **The cover behind everything.** The playing song's cover, softened, fills the background behind the pages. It drifts slowly, swells on every beat, and crossfades into the next song's cover. Turn it off in Settings → Appearance → Cover background.
 - **Moves with the beat.** ViceTune hears the kick drum in what is playing on your computer: the play button's ring, the player bar's neon edge, the car radio's display, the karaoke words and the Home station tiles all pulse with it.
 - **Smooth motion.** Pages slide in, a new song's cover zooms in gently, and a title too long for the player bar scrolls like a radio display. Windows' "reduce animations" setting turns this off.
 - **Weather and time.** Type your town under *Weather outside* in the Radio DJ window (car button → Radio DJ). The scenes then rain, snow, fog over or storm when it does where you are, the sky darkens with the real time of day, the moon shows tonight's real phase, and the car radio shows the outside temperature. The weather comes from [Open-Meteo](https://open-meteo.com), only once you name a town, every 20 minutes.

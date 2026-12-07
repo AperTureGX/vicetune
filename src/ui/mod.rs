@@ -336,6 +336,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
         .frame(Frame::new().fill(palette.window))
         .show(ui, |ui| {
             let rect = ui.max_rect();
+            cover_backdrop(app, ui, rect);
             let page = app.page().clone();
             let overview = matches!(
                 page,
@@ -421,6 +422,93 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 .data_mut(|data| data.insert_temp(scrolled_id, scroll.state.offset.y));
             header_shadow(ui, scroll.inner_rect, scroll.state.offset.y, palette.dark);
         });
+}
+
+/// The playing song's cover, softened and darkened, filling the page behind
+/// everything. It drifts slowly, swells on each beat, and crossfades when
+/// the song changes.
+fn cover_backdrop(app: &mut App, ui: &egui::Ui, rect: egui::Rect) {
+    #[derive(Clone)]
+    struct Shown {
+        uri: String,
+        previous: Option<egui::TextureHandle>,
+        since: f64,
+    }
+    if !app.settings.cover_backdrop {
+        return;
+    }
+    let Some(now) = app.now_playing() else { return };
+    // The small cover blurs more when it is enlarged; the large one is the
+    // fallback.
+    let Some(uri) = now.art_small.clone().or(now.art_url.clone()) else { return };
+    let ctx = ui.ctx().clone();
+    let art = app.backend.art().clone();
+    let texture = app.softened_covers.texture(&ctx, &art, &uri);
+    let time = ctx.input(|input| input.time);
+    let id = Id::new("vicetune-cover-backdrop");
+    let mut shown = ctx.data(|data| data.get_temp::<Shown>(id)).unwrap_or(Shown { uri: String::new(), previous: None, since: time - 10.0 });
+    let current_id = Id::new("vicetune-cover-backdrop-current");
+    let last: Option<egui::TextureHandle> = ctx.data(|data| data.get_temp(current_id));
+    if shown.uri != uri && texture.is_some() {
+        shown = Shown { uri: uri.clone(), previous: last, since: time };
+        ctx.data_mut(|data| data.insert_temp(id, shown.clone()));
+    }
+    if let Some(texture) = &texture {
+        ctx.data_mut(|data| data.insert_temp(current_id, texture.clone()));
+    }
+    let reduced = crate::motion::reduced(&ctx);
+    let pulse = if now.playing && !reduced { app.vibe.pulse() } else { 0.0 };
+    let fade_in = ((time - shown.since) / 1.2).clamp(0.0, 1.0) as f32;
+    if fade_in < 1.0 {
+        ctx.request_repaint();
+    }
+    let painter = ui.painter().with_clip_rect(rect);
+    let t = if reduced { 0.0 } else { time as f32 };
+    let paint = |texture: &egui::TextureHandle, alpha: f32| {
+        // Covers the page, a square scaled past its longer side, swelling
+        // a little on the beat and drifting in a slow circle.
+        let side = rect.width().max(rect.height()) * (1.18 + 0.06 * pulse);
+        let drift = vec2((t * 0.05).sin(), (t * 0.037).cos()) * rect.width() * 0.03;
+        let at = egui::Rect::from_center_size(rect.center() + drift, vec2(side, side));
+        painter.image(
+            texture.id(),
+            at,
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            Color32::WHITE.gamma_multiply(alpha),
+        );
+    };
+    if fade_in < 1.0 && let Some(previous) = &shown.previous {
+        paint(previous, 1.0);
+    }
+    match &texture {
+        Some(texture) => paint(texture, fade_in),
+        None => {
+            if let Some(previous) = &shown.previous {
+                paint(previous, 1.0);
+            }
+        }
+    }
+    // A veil of the window's colour keeps the words readable; it thins a
+    // little on each beat so the cover breathes through.
+    let window = app.palette.window;
+    let (top, bottom) = if app.palette.dark { (0.62, 0.86) } else { (0.72, 0.9) };
+    let lift = 0.10 * pulse;
+    let mut mesh = egui::Mesh::default();
+    let veil = |k: f32| Color32::from_rgba_unmultiplied(window.r(), window.g(), window.b(), ((k - lift).clamp(0.0, 1.0) * 255.0) as u8);
+    for (at, colour) in [
+        (rect.left_top(), veil(top)),
+        (rect.right_top(), veil(top)),
+        (rect.right_bottom(), veil(bottom)),
+        (rect.left_bottom(), veil(bottom)),
+    ] {
+        mesh.colored_vertex(at, colour);
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(mesh);
+    if now.playing && !reduced {
+        ctx.request_repaint_after(std::time::Duration::from_millis(33));
+    }
 }
 
 /// How far a newly opened page has arrived, 0 to 1, over a quarter second.

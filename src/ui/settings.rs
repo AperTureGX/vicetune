@@ -1365,6 +1365,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 "Show \"Listening to\" the song playing on your Discord profile while the Discord app is open.",
             ),
         ),
+        RowText::new(
+            gettext(locale, "Cover background"),
+            gettext(
+                locale,
+                "Show the playing song's cover, softened, behind the pages, moving with the beat.",
+            ),
+        ),
     ];
     for index in [8, 9, 10] {
         appearance_rows[index].available &= visualizers;
@@ -1530,6 +1537,21 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 |ui| {
                     let label = gettext(locale, "Discord status");
                     if widgets::switch(ui, &palette, &label, &mut app.settings.discord_status)
+                        .changed()
+                    {
+                        changed = true;
+                    }
+                },
+            );
+            filtered_row(
+                ui,
+                &palette,
+                &needle,
+                &appearance,
+                &appearance_rows[15],
+                |ui| {
+                    let label = gettext(locale, "Cover background");
+                    if widgets::switch(ui, &palette, &label, &mut app.settings.cover_backdrop)
                         .changed()
                     {
                         changed = true;
