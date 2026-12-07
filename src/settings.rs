@@ -530,6 +530,15 @@ pub struct Settings {
     pub car_color: u8,
     /// ViceTune car radio: the window's width in points; the height follows.
     pub car_width: f32,
+    /// ViceTune scenes: the town whose weather they show (empty: none).
+    pub weather_city: String,
+    /// Endless queue: similar songs join the queue when it runs low.
+    pub endless: bool,
+    pub weather_fahrenheit: bool,
+    /// ViceTune achievements unlocked, by id, with when.
+    pub achievements: std::collections::BTreeMap<String, i64>,
+    /// What ViceTune has counted towards achievements.
+    pub tally: crate::achievements::Tally,
     /// ViceTune car radio: dimmer level, 0 (bright) to 2 (darkest).
     pub car_dim: u8,
     /// ViceTune car radio: what buttons 1 to 6 recall, as playlists or albums.
@@ -704,6 +713,11 @@ impl Default for Settings {
             winamp_window: false,
             car_color: 0,
             car_width: crate::ui::car_radio::DEFAULT_WIDTH,
+            weather_city: String::new(),
+            endless: false,
+            weather_fahrenheit: false,
+            achievements: std::collections::BTreeMap::new(),
+            tally: crate::achievements::Tally::default(),
             car_dim: 0,
             car_presets: Vec::new(),
             winamp_show_taskbar: true,

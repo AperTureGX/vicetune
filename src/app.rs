@@ -550,6 +550,22 @@ pub struct App {
     pub phone_remote: Option<crate::remote::Remote>,
     /// Tempos heard for songs played here.
     pub tempos: crate::tempo::Memory,
+    /// The neon from the cover and the beat's pulse.
+    pub vibe: crate::vibe::Vibe,
+    /// The weather where you are, for the scenes and the car radio.
+    pub weather: crate::weather::Weather,
+    /// Achievements waiting for their popup, and the one showing since when.
+    pub achievement_popups: std::collections::VecDeque<&'static str>,
+    pub achievement_shown: Option<(&'static str, Instant)>,
+    pub show_achievements: bool,
+    /// The town being typed in the Radio DJ window.
+    pub weather_input: String,
+    /// The endless queue: the song it last looked at, the one it has
+    /// fetched for, and the radio request it waits on.
+    endless_checked: Option<String>,
+    endless_fed: Option<String>,
+    endless_generation: Option<u64>,
+    achievements_checked: Option<Instant>,
     /// The station DJs: lines heard lately, a running dice roll, the
     /// Anthropic API key for the AI DJ, the song the queue was refreshed
     /// for, and the Radio DJ window.
@@ -1331,6 +1347,16 @@ impl App {
             shuffle_search: false,
             phone_remote: None,
             tempos: crate::tempo::Memory::default(),
+            vibe: crate::vibe::Vibe::default(),
+            weather: crate::weather::Weather::default(),
+            achievement_popups: std::collections::VecDeque::new(),
+            achievement_shown: None,
+            show_achievements: false,
+            weather_input: String::new(),
+            endless_checked: None,
+            endless_fed: None,
+            endless_generation: None,
+            achievements_checked: None,
             dj_recent: std::collections::VecDeque::new(),
             dj_roll: 0x9E37_79B9,
             ai_key: None,
@@ -3318,6 +3344,37 @@ impl App {
                 Event::PlaylistHeader(header) => {
                     self.playlist_headers.insert(header.id.clone(), *header);
                     self.fill_blank_playlists();
+                }
+                Event::Radio {
+                    generation,
+                    result,
+                    ..
+                } if self.endless_generation == Some(generation) => {
+                    self.endless_generation = None;
+                    match result {
+                        Ok(songs) => {
+                            // Ten songs not heard in the last while.
+                            let recent: std::collections::HashSet<&str> = self
+                                .plays
+                                .plays()
+                                .iter()
+                                .rev()
+                                .take(200)
+                                .map(|play| play.track.uri.as_str())
+                                .collect();
+                            let playing = self.now_playing().map(|now| now.uri).unwrap_or_default();
+                            let songs: Vec<(String, String)> = songs
+                                .iter()
+                                .filter(|track| track.uri != playing && !recent.contains(track.uri.as_str()))
+                                .take(10)
+                                .map(|track| (track.uri.clone(), track.name.clone()))
+                                .collect();
+                            if !songs.is_empty() {
+                                self.actions.push(Action::QueueMany { songs });
+                            }
+                        }
+                        Err(error) => log::info!("endless queue: no radio: {error}"),
+                    }
                 }
                 Event::Radio {
                     seed,
@@ -5935,6 +5992,7 @@ impl App {
         };
         for command in commands {
             use crate::remote::Command;
+            self.achieve("phone_home");
             match command {
                 Command::TogglePlay => self.actions.push(Action::TogglePlay),
                 Command::Next => self.actions.push(Action::Next),
@@ -5978,8 +6036,106 @@ impl App {
         }
     }
 
+    /// The cover's neon and the beat, once a frame. While music plays here
+    /// the frames keep coming so the pulse can move.
+    fn update_vibe(&mut self, ctx: &egui::Context) {
+        let now = self.now_playing();
+        let sounding = self.visualizer_sounding(now.as_ref());
+        let samples = if sounding {
+            self.winamp.tap.window(1024, self.visualizer_lag())
+        } else {
+            Vec::new()
+        };
+        let palette = self.now_playing_palette().map(<[[u8; 3]]>::to_vec);
+        self.weather
+            .update(&self.settings.weather_city, self.settings.weather_fahrenheit);
+        self.vibe
+            .step(palette.as_deref(), &samples, librespot_playback::SAMPLE_RATE as f32);
+        self.update_achievements(now.as_ref().is_some_and(|now| now.playing));
+        self.update_endless(now.as_ref());
+        if sounding && !crate::motion::reduced(ctx) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        }
+    }
+
+    /// The endless queue: near the end of a song with little or nothing
+    /// queued after it, asks for the song's radio, whose songs join the
+    /// queue when they come.
+    fn update_endless(&mut self, now: Option<&NowPlaying>) {
+        let Some(now) = now.filter(|now| self.settings.endless && now.playing && !now.is_episode) else {
+            return;
+        };
+        let left = now.duration_ms.saturating_sub(now.position_ms);
+        if left > 45_000 || self.endless_fed.as_deref() == Some(now.uri.as_str()) {
+            return;
+        }
+        // A fresh look at the queue first.
+        if self.endless_checked.as_deref() != Some(now.uri.as_str()) {
+            self.endless_checked = Some(now.uri.clone());
+            self.actions.push(Action::RefreshQueue);
+            return;
+        }
+        let Loadable::Loaded(queue) = &self.queue else {
+            return;
+        };
+        let upcoming = queue.queue.iter().filter(|item| item.uri() != now.uri).count();
+        if upcoming > 1 {
+            return;
+        }
+        self.endless_fed = Some(now.uri.clone());
+        self.load_generation = self.load_generation.wrapping_add(1);
+        self.endless_generation = Some(self.load_generation);
+        self.backend.send(Command::Radio { seed: now.uri.clone(), generation: self.load_generation });
+    }
+
+    /// Unlocks an achievement, with its popup, the first time it is earned.
+    pub fn achieve(&mut self, id: &'static str) {
+        if crate::achievements::unlock(&mut self.settings.achievements, id) {
+            self.achievement_popups.push_back(id);
+            self.mark_settings_dirty();
+        }
+    }
+
+    /// Now and then, what the listening history and the world outside have
+    /// earned.
+    fn update_achievements(&mut self, playing: bool) {
+        if cfg!(test) || self.achievements_checked.is_some_and(|at| at.elapsed() < Duration::from_secs(30)) {
+            return;
+        }
+        self.achievements_checked = Some(Instant::now());
+        let before = self.settings.tally.clone();
+        let earned = crate::achievements::from_history(
+            self.plays.plays(),
+            &mut self.settings.tally,
+            &jiff::tz::TimeZone::system(),
+        );
+        if self.settings.tally != before {
+            self.mark_settings_dirty();
+        }
+        for id in earned {
+            self.achieve(id);
+        }
+        if playing {
+            if self.weather.now.as_ref().is_some_and(|now| now.sky == crate::weather::Sky::Storm) {
+                self.achieve("storm_chaser");
+            }
+            let hour = crate::util::local_hour();
+            let (lit, _) = crate::weather::moon_phase(jiff::Timestamp::now().as_second() as f64);
+            if lit > 0.97 && crate::weather::darkness(hour as f32) > 0.6 {
+                self.achieve("moonlight_drive");
+            }
+        }
+    }
+
     /// Puts a car radio station on air: its idents start once it plays.
     pub fn tune_in(&mut self, station: usize, context: Option<String>) {
+        self.achieve("on_air");
+        if self.settings.tally.stations.insert(crate::radio::STATIONS[station].name.to_owned()) {
+            self.mark_settings_dirty();
+        }
+        if self.settings.tally.stations.len() >= crate::radio::STATIONS.len() {
+            self.achieve("full_dial");
+        }
         let night = crate::radio::is_night(crate::util::local_hour());
         let cache = crate::radio::voice_cache(&self.dirs.cache);
         for variant in 0..3 {
@@ -6159,7 +6315,13 @@ impl App {
             year: None,
         };
         let _ = previous;
-        crate::dj::prepare_ai_line(&cache, &key, &voice, hour, Some(current), next);
+        let notes = crate::dj::listener_notes(
+            self.plays.plays(),
+            &next.artist,
+            jiff::Timestamp::now(),
+            self.weather.now.as_ref(),
+        );
+        crate::dj::prepare_ai_line(&cache, &key, &voice, hour, Some(current), next, notes);
     }
 
     /// Keeps the Discord status on the song playing, cleared while paused
@@ -14392,6 +14554,7 @@ impl App {
             Action::SetKaraoke(on) => {
                 self.karaoke = on;
                 if on {
+                    self.achieve("mic_drop");
                     self.dashboard = false;
                     self.request_lyrics();
                 }
@@ -14400,11 +14563,15 @@ impl App {
             Action::SetDashboard(on) => {
                 self.dashboard = on;
                 if on {
+                    self.achieve("mission_control");
                     self.karaoke = false;
                 }
                 self.takeover_fullscreen(ctx);
             }
             Action::SetTransition { playlist, track, transition } => {
+                if transition.is_some() {
+                    self.achieve("dj_booth");
+                }
                 let chosen = self.settings.transitions.entry(playlist.clone()).or_default();
                 match transition {
                     Some(transition) => {
@@ -14420,12 +14587,14 @@ impl App {
                 self.mark_settings_dirty();
             }
             Action::OpenShareCard => {
+                self.achieve("show_off");
                 self.karaoke = false;
                 self.dashboard = false;
                 self.takeover_fullscreen(ctx);
                 self.extra_view = Some(crate::ui::extras::ExtraView::Share);
             }
             Action::OpenWrapped => {
+                self.achieve("year_in_neon");
                 self.karaoke = false;
                 self.dashboard = false;
                 self.takeover_fullscreen(ctx);
@@ -14437,8 +14606,15 @@ impl App {
                 self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap, Instant::now()));
             }
             Action::ShowPhoneRemote => self.show_remote = true,
+            Action::ShowAchievements => self.show_achievements = true,
+            Action::SetEndless(on) => {
+                self.settings.endless = on;
+                self.endless_fed = None;
+                self.mark_settings_dirty();
+            }
             Action::ShowRadioDj => {
                 self.show_radio_dj = true;
+                self.weather_input = self.settings.weather_city.clone();
                 if !self.ai_key_tried {
                     self.ai_key_tried = true;
                     self.ai_key = crate::dj::load_key(&self.dirs.state);
@@ -14753,6 +14929,7 @@ impl App {
                             self.leave_lyrics_fullscreen(ctx);
                         }
                         self.car.switch_on();
+                        self.achieve("cruise_control");
                     }
                     self.switch_intent = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -15391,6 +15568,7 @@ impl App {
         self.handle_media_commands();
         self.sync_power(ctx);
         self.sync_motion(ctx);
+        self.update_vibe(ctx);
         self.handle_tray();
         #[cfg(target_os = "macos")]
         self.handle_dock_menu();

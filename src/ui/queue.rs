@@ -365,6 +365,28 @@ fn contents(app: &mut App, ui: &mut egui::Ui, compact: bool) {
             return;
         }
     };
+    // The endless queue's switch.
+    ui.horizontal(|ui| {
+        let on = app.settings.endless;
+        let neon = app.vibe.neon();
+        let label = egui::RichText::new("∞  Endless")
+            .strong()
+            .color(if on { neon } else { palette.secondary });
+        let response = ui
+            .add(egui::Button::new(label).selected(on).corner_radius(14.0))
+            .on_hover_text(if on {
+                "On: when the queue runs low, similar songs join it. Click to turn off."
+            } else {
+                "Keep the music going: when the queue runs low, similar songs join it."
+            });
+        if response.clicked() {
+            app.actions.push(Action::SetEndless(!on));
+        }
+        if on {
+            theme::text(ui, "Similar songs join when the queue runs low", theme::regular(12.0), palette.secondary);
+        }
+    });
+    ui.add_space(8.0);
     let now = app.now_playing();
     // Prefer the player's current track because the Web API can lag after a
     // skip.

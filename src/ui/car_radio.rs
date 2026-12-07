@@ -1433,6 +1433,10 @@ fn paint_display(
     ] {
         painter.text(g.p(x, 104.0), Align2::LEFT_CENTER, label, theme::bold(g.s(7.5)), indicator(on));
     }
+    // The temperature outside, as car stereos show it.
+    if awake && let Some(weather) = &app.weather.now {
+        painter.text(g.p(640.0, 104.0), Align2::CENTER_CENTER, weather.temperature_text(), theme::bold(g.s(7.5)), indicator(true));
+    }
 
     // The dot matrix: ghost cells always faintly visible, lit dots with bloom.
     let (grid, brightness) = frame(car, app, now, time);
@@ -1442,10 +1446,12 @@ fn paint_display(
         rect.min.y + rect.height() * 0.6 - pitch * ROWS as f32 / 2.0 + pitch / 2.0,
     );
     let radius = pitch * 0.37;
-    let level = dim * brightness;
+    // The dots flare on the beat.
+    let beat = if playing { app.vibe.pulse() } else { 0.0 };
+    let level = (dim * brightness * (0.85 + 0.15 * beat)).min(1.0);
     let ghost = Color32::from_rgba_unmultiplied(170, 190, 220, 14);
     let on = Color32::from_rgba_unmultiplied(238, 244, 255, (255.0 * level) as u8);
-    let bloom = Color32::from_rgba_unmultiplied(190, 215, 255, (70.0 * level) as u8);
+    let bloom = Color32::from_rgba_unmultiplied(190, 215, 255, ((70.0 + 90.0 * beat) * level) as u8);
     for (x, column) in grid.iter().enumerate() {
         for (y, &dot) in column.iter().enumerate() {
             let center = origin + vec2(x as f32 * pitch, y as f32 * pitch);

@@ -98,6 +98,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     extras::remote_window(app, ctx);
     extras::radio_dj_window(app, ctx);
+    extras::achievements(app, ctx);
     extras::handle_capture(app, ctx);
     if app.extra_view.is_some() {
         extras::show(app, ui);
@@ -389,7 +390,11 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                     })
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
-                        match page {
+                        // A new page slides in from the side and fades up.
+                        let shown = page_arrival(ui.ctx(), &page_key);
+                        ui.set_opacity(0.35 + 0.65 * shown);
+                        let slide = egui::emath::TSTransform::from_translation(vec2(36.0 * (1.0 - shown), 0.0));
+                        ui.with_visual_transform(slide, |ui| match page {
                             Page::Home => home::show(app, ui),
                             Page::TopSongs => collection::top_songs(app, ui),
                             Page::NewReleases => new_releases::page(app, ui),
@@ -405,7 +410,7 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                             Page::Radio(seed) => radio::radio(app, ui, &seed),
                             Page::Queue => queue::page(app, ui),
                             Page::Settings => settings::show(app, ui),
-                        }
+                        });
                     });
                 if app.dialog.is_none() && !app.show_devices {
                     keys::scroll_page(ui);
@@ -416,6 +421,30 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 .data_mut(|data| data.insert_temp(scrolled_id, scroll.state.offset.y));
             header_shadow(ui, scroll.inner_rect, scroll.state.offset.y, palette.dark);
         });
+}
+
+/// How far a newly opened page has arrived, 0 to 1, over a quarter second.
+fn page_arrival(ctx: &egui::Context, page: &str) -> f32 {
+    if crate::motion::reduced(ctx) {
+        return 1.0;
+    }
+    let id = Id::new("vicetune-page-arrival");
+    let time = ctx.input(|input| input.time);
+    let started = ctx.data_mut(|data| {
+        let (seen, at) = data.get_temp::<(String, f64)>(id).unwrap_or_default();
+        if seen == page {
+            at
+        } else {
+            let at = if seen.is_empty() { time - 1.0 } else { time };
+            data.insert_temp(id, (page.to_owned(), at));
+            at
+        }
+    });
+    let t = ((time - started) / 0.26).clamp(0.0, 1.0) as f32;
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    1.0 - (1.0 - t).powi(3)
 }
 
 /// Where the "Why?" link of the slow-app banner leads.

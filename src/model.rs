@@ -1448,6 +1448,10 @@ pub enum Action {
     ShowPhoneRemote,
     /// The Radio DJ window: the station hosts, how often they talk, the AI DJ.
     ShowRadioDj,
+    /// Opens the list of ViceTune achievements.
+    ShowAchievements,
+    /// Turns the endless queue on or off.
+    SetEndless(bool),
     /// The pointer or a key on a view of a Windows Media Player skin.
     WmpInput {
         view: u32,

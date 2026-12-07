@@ -50,7 +50,9 @@ fn words(app: &mut App, ui: &egui::Ui, rect: Rect) {
         Loadable::Failed(_) => return centred(&painter, rect, "Couldn't fetch the lyrics", neon),
         Loadable::NotLoaded | Loadable::Loading => return centred(&painter, rect, "Loading lyrics…", neon),
     };
-    let size = (rect.width() / 22.0).clamp(30.0, 72.0);
+    // The words breathe with the beat: a little bigger, a brighter glow.
+    let beat = if now.playing { app.vibe.pulse() } else { 0.0 };
+    let size = (rect.width() / 22.0).clamp(30.0, 72.0) * (1.0 + 0.035 * beat);
     let wrap = rect.width() * 0.86;
     let active = lyrics.active_line(now.position_ms);
     if !lyrics.synced {
@@ -109,7 +111,9 @@ fn words(app: &mut App, ui: &egui::Ui, rect: Rect) {
         );
         let lit = painter.with_clip_rect(clip.intersect(rect));
         // The glow: the words again, softly, around themselves.
-        for (dx, dy, alpha) in [(-3.0, 0.0, 50), (3.0, 0.0, 50), (0.0, -3.0, 50), (0.0, 3.0, 50), (0.0, 0.0, 255)] {
+        let spread = 3.0 + 3.0 * beat;
+        let haze = (50.0 + 80.0 * beat) as u8;
+        for (dx, dy, alpha) in [(-spread, 0.0, haze), (spread, 0.0, haze), (0.0, -spread, haze), (0.0, spread, haze), (0.0, 0.0, 255)] {
             let colour = if alpha == 255 {
                 glow
             } else {
@@ -123,7 +127,7 @@ fn words(app: &mut App, ui: &egui::Ui, rect: Rect) {
     let rule = galley.size().x * sweep;
     painter.line_segment(
         [pos2(origin.x, underline_y), pos2(origin.x + rule, underline_y)],
-        Stroke::new(3.0, neon),
+        Stroke::new(3.0 + 3.0 * beat, neon),
     );
 
     // The line before, above and faded; the next two below, coming up.

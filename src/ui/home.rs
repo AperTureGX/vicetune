@@ -43,21 +43,150 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let greeting = crate::util::greeting(app.locale);
     theme::text(ui, greeting.as_ref(), theme::bold(30.0), palette.text);
     ui.add_space(12.0);
+    for_you(app, ui);
     quick_access(app, ui);
     ui.add_space(16.0);
+    recently_played(app, ui);
 
     if app.settings.home.made_for_you.visible {
         made_for_you(app, ui);
         top_mixes(app, ui);
     }
     new_releases(app, ui);
-    recently_played(app, ui);
     podcasts(app, ui);
     top_artists(app, ui);
     top_tracks(app, ui);
     if app.settings.home.recommendations.visible {
         recommendations(app, ui);
     }
+}
+
+/// The top of Home, built for you: carry on where you left off, your
+/// stations (the ones you tune most first), and your Wrapped when it is
+/// ready.
+fn for_you(app: &mut App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    let neon = app.vibe.neon();
+    let pulse = if app.now_playing().is_some_and(|now| now.playing) { app.vibe.pulse() } else { 0.0 };
+    // The newest play, unless it is what is playing now.
+    let playing_uri = app.now_playing().map(|now| now.uri);
+    let last = app
+        .plays
+        .plays()
+        .iter()
+        .filter_map(|play| Some((play.played_at.as_deref()?.parse::<jiff::Timestamp>().ok()?, play)))
+        .max_by_key(|(at, _)| *at)
+        .map(|(_, play)| play.clone())
+        .filter(|play| playing_uri.as_deref() != Some(play.track.uri.as_str()) && !play.track.uri.is_empty());
+    let week_ago = jiff::Timestamp::now().as_second() - 7 * 86_400;
+    let this_week = app
+        .plays
+        .plays()
+        .iter()
+        .filter(|play| {
+            play.played_at
+                .as_deref()
+                .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                .is_some_and(|at| at.as_second() > week_ago)
+        })
+        .count();
+    let wrapped_ready = this_week >= 10;
+
+    let card = |ui: &mut egui::Ui, size: Vec2, accent: egui::Color32, title: &str, line: &str, icon: Icon| {
+        let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+        let hot = response.hovered();
+        let painter = ui.painter();
+        let glow = if hot { 0.6 } else { 0.25 + 0.3 * pulse };
+        painter.rect_filled(rect, 10.0, palette.panel);
+        for (grow, alpha) in [(4.0, 0.08), (2.0, 0.16)] {
+            painter.rect_stroke(rect.expand(grow), 12.0, egui::Stroke::new(1.5, accent.gamma_multiply(alpha * glow * 3.0)), egui::StrokeKind::Outside);
+        }
+        painter.rect_stroke(rect, 10.0, egui::Stroke::new(1.5, accent.gamma_multiply(0.4 + glow)), egui::StrokeKind::Inside);
+        let icon_at = Rect::from_center_size(pos2(rect.left() + 26.0, rect.center().y), Vec2::splat(22.0));
+        icon.image(accent, 22.0).paint_at(ui, icon_at);
+        let galley = painter.layout(title.to_owned(), theme::bold(14.0), palette.text, rect.width() - 60.0);
+        painter.galley(pos2(rect.left() + 48.0, rect.center().y - galley.size().y - 1.0), galley, palette.text);
+        let galley = painter.layout(line.to_owned(), theme::regular(12.0), palette.secondary, rect.width() - 60.0);
+        painter.galley(pos2(rect.left() + 48.0, rect.center().y + 2.0), galley, palette.secondary);
+        if hot {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        response
+    };
+
+    let width = ui.available_width();
+    let wide = ((width - 12.0) / 2.0).max(220.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(12.0, 12.0);
+        if let Some(play) = &last {
+            let artist = play.track.artists.first().map(|artist| artist.name.as_str()).unwrap_or_default();
+            let line = format!("{} · {}", play.track.name, artist);
+            if card(ui, vec2(wide, 58.0), neon, &gettext(app.locale, "Continue where you left off"), &line, Icon::PlayFilled).clicked() {
+                let action = match play.context.as_ref().filter(|context| !context.uri.is_empty()) {
+                    Some(context) => Action::PlayContext {
+                        uri: context.uri.clone(),
+                        offset_uri: Some(play.track.uri.clone()),
+                        offset_index: None,
+                    },
+                    None => Action::PlayUris { uris: vec![play.track.uri.clone()], index: 0 },
+                };
+                app.actions.push(action);
+            }
+        }
+        if wrapped_ready {
+            let line = format!("{this_week} songs this week, wrapped in neon");
+            if card(ui, vec2(wide, 58.0), egui::Color32::from_rgb(255, 196, 60), &gettext(app.locale, "Your Vice Wrapped is ready"), &line, Icon::Trophy).clicked() {
+                app.actions.push(Action::OpenWrapped);
+            }
+        }
+    });
+    if last.is_some() || wrapped_ready {
+        ui.add_space(12.0);
+    }
+
+    // The stations, the ones on air or tuned before first.
+    let on_air = app.on_air.as_ref().map(|on_air| on_air.station);
+    let mut order: Vec<usize> = (0..crate::radio::STATIONS.len()).collect();
+    order.sort_by_key(|&index| {
+        let station = &crate::radio::STATIONS[index];
+        (on_air != Some(index), !app.settings.tally.stations.contains(station.name), index)
+    });
+    theme::text(ui, gettext(app.locale, "Your stations").as_ref(), theme::bold(18.0), palette.text);
+    ui.add_space(8.0);
+    let tile = ((width - 5.0 * 10.0) / 6.0).clamp(120.0, 220.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
+        for index in order {
+            let station = &crate::radio::STATIONS[index];
+            let hue = [
+                egui::Color32::from_rgb(255, 60, 200),
+                egui::Color32::from_rgb(80, 220, 255),
+                egui::Color32::from_rgb(120, 255, 160),
+                egui::Color32::from_rgb(60, 170, 255),
+                egui::Color32::from_rgb(255, 140, 60),
+                egui::Color32::from_rgb(160, 110, 255),
+            ][index % 6];
+            let live = on_air == Some(index);
+            let (rect, response) = ui.allocate_exact_size(vec2(tile, 64.0), Sense::click());
+            let painter = ui.painter();
+            let lit = if response.hovered() { 1.0 } else if live { 0.7 + 0.3 * pulse } else { 0.35 };
+            painter.rect_filled(rect, 10.0, egui::Color32::from_rgb(14, 6, 26));
+            painter.rect_stroke(rect, 10.0, egui::Stroke::new(1.5, hue.gamma_multiply(lit)), egui::StrokeKind::Inside);
+            painter.rect_stroke(rect.expand(3.0), 13.0, egui::Stroke::new(2.0, hue.gamma_multiply(0.15 * lit)), egui::StrokeKind::Outside);
+            painter.text(rect.left_top() + vec2(12.0, 10.0), egui::Align2::LEFT_TOP, station.name, theme::bold(16.0), hue.gamma_multiply(0.5 + 0.5 * lit));
+            painter.text(rect.right_top() + vec2(-12.0, 12.0), egui::Align2::RIGHT_TOP, format!("{:.1}", station.freq), theme::bold(12.0), egui::Color32::from_gray(200));
+            let line = if live { "ON AIR".to_owned() } else { station.mood.to_owned() };
+            painter.text(rect.left_bottom() + vec2(12.0, -10.0), egui::Align2::LEFT_BOTTOM, line, theme::regular(11.0), egui::Color32::from_gray(if live { 240 } else { 170 }));
+            let response = response.on_hover_text(format!("Tune in to {} {:.1}", station.name, station.freq));
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if response.clicked() {
+                app.start_station(index);
+            }
+        }
+    });
+    ui.add_space(18.0);
 }
 
 struct Tile {

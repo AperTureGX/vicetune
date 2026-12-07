@@ -89,11 +89,20 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     app.actions.push(Action::CyclePlayerBarVis);
                 }
             }
-            ui.painter().hline(
-                rect.x_range(),
-                rect.top() + 0.5,
-                egui::Stroke::new(1.0, palette.outline),
-            );
+            // The bar's top edge: a neon line in the cover's colour that
+            // flares on the beat.
+            let pulse = if now.as_ref().is_some_and(|now| now.playing) { app.vibe.pulse() } else { 0.0 };
+            let neon = app.vibe.neon();
+            let edge = palette.outline.lerp_to_gamma(neon, 0.35 + 0.65 * pulse);
+            let painter = ui.painter();
+            for (offset, alpha) in [(1.0, 0.35), (2.0, 0.18), (3.5, 0.08)] {
+                painter.hline(
+                    behind.x_range(),
+                    rect.top() + offset,
+                    egui::Stroke::new(1.0, neon.gamma_multiply(alpha * (0.3 + pulse))),
+                );
+            }
+            painter.hline(rect.x_range(), rect.top() + 0.5, egui::Stroke::new(1.0 + pulse, edge));
             let width = rect.width();
             let side = (width * 0.3).clamp(200.0, 420.0);
             let cy = rect.center().y;
@@ -188,6 +197,7 @@ fn visualizer(app: &mut App, ui: &egui::Ui, rect: Rect, now: Option<&NowPlaying>
                 PlayerBarVis::OceanDrive => vice_vis::ocean(&painter, rect, &audio, strength),
                 _ => vice_vis::signs(&painter, rect, &audio, strength),
             }
+            vice_vis::wash(&painter, rect, app.vibe.neon(), if sounding { app.vibe.pulse() } else { 0.0 });
             sounding || !app.player_bar_analyser.settled()
         }
         PlayerBarVis::Waveform => {
@@ -485,13 +495,15 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         return;
     };
 
+    // A new song's cover zooms in gently, then breathes with the beat.
+    let zoom = cover_zoom(ui.ctx(), &now.uri) * (1.0 + 0.025 * if now.playing { app.vibe.pulse() } else { 0.0 });
     super::widgets::playing_cover(
         ui,
         &palette,
         app.backend.art(),
         "player-bar",
         app.small_art(now, cover_rect.width()),
-        cover_rect,
+        Rect::from_center_size(cover_rect.center(), cover_rect.size() * zoom),
         6.0,
     );
     let song = app.now_playing_item();
@@ -563,7 +575,7 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
     );
     text_ui.set_clip_rect(info_rect.intersect(ui.clip_rect()));
     text_ui.spacing_mut().item_spacing.y = 2.0;
-    let title_response = theme::link(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
+    let title_response = marquee_link(&mut text_ui, &now.title, theme::medium(14.0), palette.text)
         .interact(drag_sense);
     if title_response.clicked() {
         if let Some(id) = &now.album_id {
@@ -743,6 +755,63 @@ const TRANSPORT_WIDTHS: [f32; 5] = [29.0, 30.0, 36.0, 30.0, 29.0];
 const TRANSPORT_GAP: f32 = 10.0;
 
 /// The transport's buttons from Shuffle to Repeat, centred in the bar.
+/// How big a song's cover is drawn as it starts: from a little small to
+/// full size over half a second, with a soft overshoot.
+fn cover_zoom(ctx: &egui::Context, uri: &str) -> f32 {
+    if crate::motion::reduced(ctx) {
+        return 1.0;
+    }
+    let id = egui::Id::new("vicetune-cover-zoom");
+    let time = ctx.input(|input| input.time);
+    let started = ctx.data_mut(|data| {
+        let (seen, at) = data.get_temp::<(String, f64)>(id).unwrap_or_default();
+        if seen == uri {
+            at
+        } else {
+            // The first song after start-up appears without the zoom.
+            let at = if seen.is_empty() { time - 10.0 } else { time };
+            data.insert_temp(id, (uri.to_owned(), at));
+            at
+        }
+    });
+    let t = ((time - started) / 0.55).clamp(0.0, 1.0) as f32;
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    // Ease out with a little overshoot.
+    let c = 1.70158;
+    let eased = 1.0 + (c + 1.0) * (t - 1.0).powi(3) + c * (t - 1.0).powi(2);
+    0.82 + 0.18 * eased
+}
+
+/// A title as a link that scrolls like a radio display when it is too long
+/// to fit: it waits, glides to its end, and loops round.
+fn marquee_link(ui: &mut egui::Ui, text: &str, font: egui::FontId, colour: egui::Color32) -> egui::Response {
+    let width = ui.available_width();
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), colour);
+    if galley.size().x <= width || crate::bidi::is_rtl(text) || crate::motion::reduced(ui.ctx()) {
+        return theme::link(ui, text, font, colour);
+    }
+    let (rect, response) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::click());
+    const GAP: f32 = 48.0;
+    const SPEED: f32 = 32.0;
+    const PAUSE: f32 = 2.5;
+    let cycle = galley.size().x + GAP;
+    let period = PAUSE + cycle / SPEED;
+    let time = ui.input(|input| input.time) as f32;
+    let phase = time.rem_euclid(period);
+    let offset = ((phase - PAUSE).max(0.0) * SPEED).min(cycle);
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    painter.galley(rect.min - vec2(offset, 0.0), galley.clone(), colour);
+    painter.galley(rect.min + vec2(cycle - offset, 0.0), galley, colour);
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        painter.hline(rect.x_range(), rect.bottom() - 1.0, egui::Stroke::new(1.0, colour));
+    }
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    response.on_hover_text(text)
+}
+
 fn transport_width() -> f32 {
     TRANSPORT_WIDTHS.iter().sum::<f32>() + TRANSPORT_GAP * 4.0
 }
@@ -846,6 +915,16 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
         } else {
             palette.text
         };
+        // A neon ring that beats with the music around the play button.
+        if playing {
+            let pulse = app.vibe.pulse();
+            let neon = app.vibe.neon();
+            ui.painter().circle_stroke(
+                disc.center(),
+                19.0 + 4.0 * pulse,
+                egui::Stroke::new(1.5 + 1.5 * pulse, neon.gamma_multiply(0.35 + 0.6 * pulse)),
+            );
+        }
         let mut cell = centered(ui, disc);
         if theme::circle_button(
             &mut cell,

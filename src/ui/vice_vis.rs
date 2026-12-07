@@ -616,12 +616,152 @@ pub fn backdrop(app: &mut crate::app::App, ui: &egui::Ui, rect: Rect) -> bool {
         PlayerBarVis::NeonSigns => signs(&painter, rect, &audio, strength),
         _ => sunset(&painter, rect, &audio, strength),
     }
-    sounding || !app.player_bar_analyser.settled()
+    wash(&painter, rect, app.vibe.neon(), if sounding { app.vibe.pulse() } else { 0.0 });
+    let weather = app.weather.now.clone();
+    let falling = atmosphere(&painter, rect, weather.as_ref(), audio.time);
+    sounding || falling || !app.player_bar_analyser.settled()
+}
+
+/// The world outside on top of a scene: the sky darkening with the real
+/// time of day, the moon in its real phase at night, and rain, snow, fog
+/// or a storm when that is the weather where you are. Returns whether
+/// something is falling, so the frames keep coming.
+pub fn atmosphere(painter: &Painter, rect: Rect, weather: Option<&crate::weather::Now>, time: f32) -> bool {
+    use crate::weather::{Sky, darkness, moon_phase};
+    let local = jiff::Zoned::now();
+    let hour = local.hour() as f32 + local.minute() as f32 / 60.0;
+    let dark = darkness(hour);
+    let h = rect.height();
+    // Night: a deep blue settles over the sky; day lifts it a little.
+    if dark > 0.0 {
+        let mut mesh = Mesh::default();
+        shaded(&mut mesh, rect, fade(Color32::from_rgb(4, 6, 24), 0.55 * dark), fade(Color32::from_rgb(4, 6, 24), 0.15 * dark));
+        painter.add(mesh);
+    } else {
+        let mut mesh = Mesh::default();
+        let horizon = Rect::from_min_max(rect.min, pos2(rect.right(), rect.top() + h * 0.5));
+        shaded(&mut mesh, horizon, Color32::from_rgba_premultiplied(30, 45, 70, 0), Color32::TRANSPARENT);
+        painter.add(mesh);
+    }
+    let sky = weather.map(|now| now.sky);
+    let overcast = matches!(sky, Some(Sky::Cloudy | Sky::Fog | Sky::Rain | Sky::Storm | Sky::Snow | Sky::Drizzle));
+    // The moon, in tonight's phase, when the sky is dark and clear enough.
+    if dark > 0.35 && !matches!(sky, Some(Sky::Rain | Sky::Storm | Sky::Fog)) {
+        let seconds = jiff::Timestamp::now().as_second() as f64;
+        let (lit, waxing) = moon_phase(seconds);
+        let alpha = (dark - 0.35) / 0.65 * if overcast { 0.45 } else { 1.0 };
+        let r = (h * 0.075).clamp(6.0, 40.0);
+        let c = pos2(rect.left() + rect.width() * 0.82, rect.top() + h * 0.17);
+        radial(painter, c, r * 3.2, r * 3.2, fade(Color32::from_rgb(200, 210, 255), 0.18 * alpha), fade(Color32::from_rgb(150, 160, 255), 0.05 * alpha));
+        painter.circle_filled(c, r, fade(Color32::from_rgb(40, 44, 70), 0.85 * alpha));
+        // The lit part: the disc between the limb and the terminator, an
+        // ellipse whose width follows the phase.
+        let steps = 40;
+        let mut points = Vec::with_capacity(steps * 2);
+        let side = if waxing { 1.0 } else { -1.0 };
+        for i in 0..=steps {
+            let a = std::f32::consts::PI * (i as f32 / steps as f32) - std::f32::consts::FRAC_PI_2;
+            points.push(c + vec2(side * r * a.cos(), r * a.sin()));
+        }
+        let terminator = 1.0 - 2.0 * lit;
+        for i in (0..=steps).rev() {
+            let a = std::f32::consts::PI * (i as f32 / steps as f32) - std::f32::consts::FRAC_PI_2;
+            points.push(c + vec2(side * r * a.cos() * terminator, r * a.sin()));
+        }
+        if lit > 0.02 {
+            // A crescent is not convex, so it is filled as a fan of thin strips.
+            let mut mesh = Mesh::default();
+            let colour = fade(Color32::from_rgb(240, 238, 255), alpha);
+            for i in 0..=steps {
+                mesh.colored_vertex(points[i], colour);
+                mesh.colored_vertex(points[2 * steps + 1 - i], colour);
+            }
+            for i in 0..steps as u32 {
+                let k = i * 2;
+                mesh.add_triangle(k, k + 1, k + 2);
+                mesh.add_triangle(k + 1, k + 3, k + 2);
+            }
+            painter.add(mesh);
+        }
+    }
+    let Some(sky) = sky else { return false };
+    if matches!(sky, Sky::Fog | Sky::Cloudy) {
+        let mut mesh = Mesh::default();
+        let k = if sky == Sky::Fog { 0.45 } else { 0.18 };
+        shaded(&mut mesh, rect, fade(Color32::from_rgb(120, 110, 150), k), fade(Color32::from_rgb(160, 140, 180), k * 0.6));
+        painter.add(mesh);
+    }
+    let amount = sky.falling();
+    if amount == 0.0 {
+        return false;
+    }
+    let count = (rect.width() * rect.height() / 1500.0 * amount).clamp(30.0, 1200.0) as u32;
+    if sky == Sky::Snow {
+        for i in 0..count {
+            let speed = 0.04 + 0.05 * hash(i * 7 + 1);
+            let y = (hash(i * 7 + 2) + time * speed).fract();
+            let x = (hash(i * 7 + 3) + (time * 0.6 + i as f32).sin() * 0.01).rem_euclid(1.0);
+            let r = 0.8 + 1.8 * hash(i * 7 + 4);
+            painter.circle_filled(pos2(rect.left() + x * rect.width(), rect.top() + y * h), r, fade(Color32::WHITE, 0.55));
+        }
+    } else {
+        let slant = 0.18;
+        let length = (h * 0.06).clamp(6.0, 26.0);
+        let colour = fade(Color32::from_rgb(185, 205, 255), 0.38 + 0.22 * amount);
+        for i in 0..count {
+            let speed = 0.55 + 0.45 * hash(i * 5 + 1);
+            let y = (hash(i * 5 + 2) + time * speed).fract();
+            let x = (hash(i * 5 + 3) - y * slant * h / rect.width()).rem_euclid(1.0);
+            let top = pos2(rect.left() + x * rect.width(), rect.top() + y * (h + length) - length);
+            painter.line_segment([top, top + vec2(-length * slant, length)], Stroke::new(1.4, colour));
+        }
+        if sky == Sky::Storm {
+            // Now and then the whole sky lights up.
+            let flash = ((time * 0.37).sin() * (time * 1.9).sin()).max(0.0);
+            if flash > 0.85 {
+                painter.rect_filled(rect, 0.0, fade(Color32::from_rgb(200, 210, 255), (flash - 0.85) * 2.0));
+            }
+        }
+    }
+    true
+}
+
+/// A glow of the cover's colour rising from the bottom of a scene, added
+/// to the light (not painted over it), brighter on the beat.
+pub fn wash(painter: &egui::Painter, rect: Rect, neon: Color32, pulse: f32) {
+    let strength = 0.14 + 0.22 * pulse;
+    let add = |k: f32| {
+        Color32::from_rgba_premultiplied(
+            (neon.r() as f32 * k) as u8,
+            (neon.g() as f32 * k) as u8,
+            (neon.b() as f32 * k) as u8,
+            0,
+        )
+    };
+    let mid = rect.top() + rect.height() * 0.45;
+    let mut mesh = egui::Mesh::default();
+    let corners = [
+        (pos2(rect.left(), mid), add(0.0)),
+        (pos2(rect.right(), mid), add(0.0)),
+        (rect.right_bottom(), add(strength)),
+        (rect.left_bottom(), add(strength)),
+    ];
+    for (at, colour) in corners {
+        mesh.colored_vertex(at, colour);
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(mesh);
 }
 
 /// The scene's neon colour for text over it.
 pub fn scene_neon(app: &crate::app::App) -> (Color32, Color32) {
     use crate::settings::ViceTheme;
+    // The cover's own colour, unless a ViceTune colour scheme is chosen.
+    if app.vibe.from_cover() && app.vice_theme_now() == ViceTheme::Off {
+        let neon = app.vibe.neon();
+        return (neon, neon.lerp_to_gamma(Color32::WHITE, 0.45));
+    }
     match app.vice_theme_now() {
         ViceTheme::Ocean => (CYAN, Color32::from_rgb(120, 255, 240)),
         ViceTheme::Sunset => (ORANGE, GOLD),

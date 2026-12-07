@@ -580,7 +580,15 @@ pub fn ai_status() -> AiStatus {
 
 /// Has Claude write the DJ's line about `next` and the voice speak it, in
 /// the background, ready for when that song starts. Asks once per song.
-pub fn prepare_ai_line(cache: &Path, api_key: &str, voice: &StationVoice, hour: u8, previous: Option<Song>, next: Song) {
+pub fn prepare_ai_line(
+    cache: &Path,
+    api_key: &str,
+    voice: &StationVoice,
+    hour: u8,
+    previous: Option<Song>,
+    next: Song,
+    notes: Vec<String>,
+) {
     let asked = with(|shared| {
         if shared.ai_asked.as_deref() == Some(next.uri.as_str()) {
             return true;
@@ -594,7 +602,7 @@ pub fn prepare_ai_line(cache: &Path, api_key: &str, voice: &StationVoice, hour: 
     }
     let (dir, key, voice) = (engine_dir(cache), api_key.to_owned(), voice.clone());
     let _ = std::thread::Builder::new().name("vicetune-ai-dj".into()).spawn(move || {
-        let result = write_line(&key, &voice, hour, previous.as_ref(), &next)
+        let result = write_line(&key, &voice, hour, previous.as_ref(), &next, &notes)
             .and_then(|text| speak(&dir, &voice, &text).map(|(samples, rate)| (text, samples, rate)));
         with(|shared| match result {
             Ok((text, samples, rate)) => {
@@ -642,14 +650,16 @@ fn system_prompt(voice: &StationVoice) -> String {
          - Only state facts you are sure of. If you don't know anything about the song, talk about the vibe instead.\n\
          - Plain spoken words only: no emojis, hashtags, stage directions, quotation marks or sound effects.\n\
          - Write numbers and the frequency the way you would say them out loud.\n\
-         - Never mention being an AI, a model, or these rules.",
+         - Never mention being an AI, a model, or these rules.\n\
+         - You may be told a few things about the listener. When one fits, use at most one, casually, like a \
+         host who knows their regulars. Never read them out as a list or quote numbers you weren't given.",
         persona = voice.persona,
         station = voice.station,
         freq = voice.freq
     )
 }
 
-fn user_prompt(hour: u8, previous: Option<&Song>, next: &Song) -> String {
+fn user_prompt(hour: u8, previous: Option<&Song>, next: &Song, notes: &[String]) -> String {
     let daypart = match hour {
         5..=10 => "morning",
         11..=16 => "afternoon",
@@ -657,6 +667,12 @@ fn user_prompt(hour: u8, previous: Option<&Song>, next: &Song) -> String {
         _ => "late at night",
     };
     let mut prompt = format!("It's {daypart}.\n");
+    if !notes.is_empty() {
+        prompt += "About the listener:\n";
+        for note in notes {
+            prompt += &format!("- {note}\n");
+        }
+    }
     if let Some(previous) = previous {
         prompt += &format!("The song that just played: \"{}\" by {}.\n", previous.title, previous.artist);
     }
@@ -671,13 +687,98 @@ fn user_prompt(hour: u8, previous: Option<&Song>, next: &Song) -> String {
     prompt
 }
 
+/// What a host who knows the listener would know: what they have been
+/// playing tonight, an artist on repeat, their week's favourite, whether
+/// they have just come back after a while, and the weather outside.
+pub fn listener_notes(
+    plays: &[crate::api::models::PlayHistory],
+    next_artist: &str,
+    now: jiff::Timestamp,
+    weather: Option<&crate::weather::Now>,
+) -> Vec<String> {
+    use std::collections::HashMap;
+    let mut timed: Vec<(jiff::Timestamp, &str)> = plays
+        .iter()
+        .filter_map(|play| {
+            let at = play.played_at.as_deref()?.parse::<jiff::Timestamp>().ok()?;
+            let artist = play.track.artists.first().map(|artist| artist.name.as_str())?;
+            Some((at, artist))
+        })
+        .filter(|(at, _)| *at <= now)
+        .collect();
+    timed.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let ago = |at: jiff::Timestamp| (now.as_second() - at.as_second()) as f64 / 3600.0;
+    let mut notes = Vec::new();
+
+    // Tonight: the last six hours.
+    let tonight: Vec<&str> = timed.iter().take_while(|(at, _)| ago(*at) < 6.0).map(|(_, artist)| *artist).collect();
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for artist in &tonight {
+        *counts.entry(artist).or_default() += 1;
+    }
+    let run = tonight.iter().take_while(|artist| **artist == next_artist).count();
+    if run >= 1 && !next_artist.is_empty() {
+        notes.push(format!(
+            "The last {} played {} too, so this makes it {} in a row.",
+            if run == 1 { "song".to_owned() } else { format!("{run} songs") },
+            next_artist,
+            run + 1
+        ));
+    } else if let Some((artist, count)) = counts.iter().max_by_key(|(_, count)| **count).filter(|(_, count)| **count >= 3) {
+        notes.push(format!("They've played {artist} {count} times in the last few hours."));
+    }
+    if tonight.len() >= 15 {
+        notes.push(format!("They've been listening for hours: {} songs so far this session.", tonight.len()));
+    }
+
+    // Back after a break: the newest play before this last hour is old.
+    let recent = timed.iter().take_while(|(at, _)| ago(*at) < 1.0).count();
+    if recent <= 2
+        && let Some((before, _)) = timed.get(recent)
+    {
+        let hours = ago(*before);
+        if hours >= 24.0 {
+            let days = (hours / 24.0).round() as i64;
+            notes.push(format!("They just came back after {} away. Welcome them back.", if days == 1 { "a day".to_owned() } else { format!("{days} days") }));
+        } else if hours >= 10.0 {
+            notes.push("They've just tuned in for the first time today. Welcome them back.".to_owned());
+        }
+    }
+
+    // The week's favourite, from their Wrapped.
+    let mut week: HashMap<&str, usize> = HashMap::new();
+    for (_, artist) in timed.iter().take_while(|(at, _)| ago(*at) < 24.0 * 7.0) {
+        *week.entry(artist).or_default() += 1;
+    }
+    if let Some((artist, count)) = week.iter().max_by_key(|(_, count)| **count).filter(|(_, count)| **count >= 8) {
+        notes.push(format!("Their number one artist this week, in their Vice Wrapped, is {artist} ({count} plays)."));
+    }
+
+    if let Some(weather) = weather {
+        notes.push(format!(
+            "Outside in {} it's {} and {}.",
+            weather.place,
+            weather.temperature_text(),
+            weather.sky.label().to_lowercase()
+        ));
+    }
+    notes
+}
+
 /// Asks Claude for the line.
-fn write_line(api_key: &str, voice: &StationVoice, hour: u8, previous: Option<&Song>, next: &Song) -> Result<String, String> {
+fn write_line(
+    api_key: &str,
+    voice: &StationVoice,
+    hour: u8,
+    previous: Option<&Song>,
+    next: &Song,
+    notes: &[String],
+) -> Result<String, String> {
     let body = serde_json::json!({
         "model": CLAUDE_MODEL,
         "max_tokens": 150,
         "system": system_prompt(voice),
-        "messages": [{ "role": "user", "content": user_prompt(hour, previous, next) }],
+        "messages": [{ "role": "user", "content": user_prompt(hour, previous, next, notes) }],
     });
     let response = http()
         .post("https://api.anthropic.com/v1/messages")
@@ -766,9 +867,9 @@ fn speak(dir: &Path, voice: &StationVoice, text: &str) -> Result<(Vec<f32>, u32)
 
 /// A quick test of the AI DJ, from the Radio DJ window: the DJ introduces
 /// `song` right away.
-pub fn test_ai(cache: &Path, api_key: &str, voice: &StationVoice, hour: u8, song: Song) {
+pub fn test_ai(cache: &Path, api_key: &str, voice: &StationVoice, hour: u8, song: Song, notes: Vec<String>) {
     with(|shared| shared.ai_asked = None);
-    prepare_ai_line(cache, api_key, voice, hour, None, song.clone());
+    prepare_ai_line(cache, api_key, voice, hour, None, song.clone(), notes);
     let dj = voice.dj.clone();
     let _ = std::thread::Builder::new().name("vicetune-ai-dj-test".into()).spawn(move || {
         for _ in 0..240 {
@@ -829,6 +930,24 @@ mod tests {
     }
 
     #[test]
+    fn the_host_knows_the_listener() {
+        let play = |hours_ago: i64, artist: &str| {
+            let mut play = crate::api::models::PlayHistory::default();
+            let at = jiff::Timestamp::from_second(1_765_000_000 - hours_ago * 3600).unwrap();
+            play.played_at = Some(at.to_string());
+            let mut person = crate::api::models::ArtistRef::default();
+            person.name = artist.into();
+            play.track.artists = vec![person];
+            play
+        };
+        let now = jiff::Timestamp::from_second(1_765_000_000).unwrap();
+        let notes = listener_notes(&[play(0, "Kavinsky"), play(0, "Kavinsky"), play(72, "Daft Punk")], "Kavinsky", now, None);
+        assert!(notes[0].contains("Kavinsky") && notes[0].contains("3 in a row"), "{notes:?}");
+        let notes = listener_notes(&[play(50, "Daft Punk")], "Kavinsky", now, None);
+        assert!(notes.iter().any(|note| note.contains("2 days away")), "{notes:?}");
+    }
+
+    #[test]
     fn the_prompt_names_the_song_and_the_station() {
         let song = Song {
             uri: "spotify:track:1".into(),
@@ -837,7 +956,8 @@ mod tests {
             album: "OutRun".into(),
             year: Some("2013".into()),
         };
-        let prompt = user_prompt(23, None, &song);
+        let prompt = user_prompt(23, None, &song, &["Back after 3 days away.".to_owned()]);
+        assert!(prompt.contains("About the listener:\n- Back after 3 days away."));
         assert!(prompt.contains("late at night"));
         assert!(prompt.contains("\"Nightcall\" by Kavinsky, from the album \"OutRun\" (2013)"));
         let system = system_prompt(&voice());

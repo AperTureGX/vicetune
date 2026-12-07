@@ -138,6 +138,17 @@ Car button → **Dashboard**, or **Ctrl+Shift+D**: a full-screen layout for a ca
 
 While the Discord app is open on the same computer, your profile shows **Listening to ViceTune** with the song, artist, cover and time left. It clears when you pause. Turn it off under **Settings → Appearance → Discord status**.
 
+## It feels alive
+
+- **Colours from the cover.** The neon glow, the player bar's edge, the scenes and the visualizer take the most vivid colour of the playing song's cover, and fade into the next song's colour when it changes. (A Neon theme, when one is chosen, keeps its own colours.)
+- **Moves with the beat.** ViceTune hears the kick drum in what is playing on your computer: the play button's ring, the player bar's neon edge, the car radio's display, the karaoke words and the Home station tiles all pulse with it.
+- **Smooth motion.** Pages slide in, a new song's cover zooms in gently, and a title too long for the player bar scrolls like a radio display. Windows' "reduce animations" setting turns this off.
+- **Weather and time.** Type your town under *Weather outside* in the Radio DJ window (car button → Radio DJ). The scenes then rain, snow, fog over or storm when it does where you are, the sky darkens with the real time of day, the moon shows tonight's real phase, and the car radio shows the outside temperature. The weather comes from [Open-Meteo](https://open-meteo.com), only once you name a town, every 20 minutes.
+- **DJs that know your music.** The AI DJ is told what you have been playing tonight, an artist on repeat ("three Kavinsky in a row"), your number one artist this week from Vice Wrapped, when you come back after a break, and the weather outside, and works one of them in when it fits.
+- **Achievements.** Sixteen to unlock, some of them secret (try listening past 3 am). Each one shows as a neon popup; car button → Achievements lists them.
+- **Home built for you.** *Continue where you left off*, your six stations (the one on air first), *Your Vice Wrapped is ready* once you have listened enough this week, and Recently played, all at the top.
+- **Smarter queue.** Drag songs to reorder them, right-click a song for *Play next*, and switch on **∞ Endless** in the queue: when it runs low, songs like the one playing join it.
+
 ## Neon visualizer
 
 The player bar has its own visualizer behind the controls. **Click any empty space in the bar** to step through the modes: Spectrum, Waveform and four neon scenes in a Vice City sunset palette:

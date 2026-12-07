@@ -617,7 +617,13 @@ pub fn radio_dj_window(app: &mut App, ctx: &egui::Context) {
                 .clicked()
                 && let (Some(key), Some(voice), Some(song)) = (app.ai_key.clone(), voice, song)
             {
-                crate::dj::test_ai(&cache, &key, &voice, crate::util::local_hour(), song);
+                let notes = crate::dj::listener_notes(
+                    app.plays.plays(),
+                    &song.artist,
+                    jiff::Timestamp::now(),
+                    app.weather.now.as_ref(),
+                );
+                crate::dj::test_ai(&cache, &key, &voice, crate::util::local_hour(), song, notes);
             }
             match crate::dj::ai_status() {
                 AiStatus::Writing(song) => {
@@ -639,9 +645,131 @@ pub fn radio_dj_window(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(4.0);
                 ui.label(egui::RichText::new(format!("{dj}: \u{201c}{text}\u{201d}")).small().color(palette.secondary));
             }
+            ui.add_space(10.0);
+            ui.separator();
+            ui.label(egui::RichText::new("Weather outside").strong());
+            ui.label("Your town's weather in the neon scenes (rain, snow, fog, storms), the temperature on the car radio, and the DJs can mention it.");
+            ui.horizontal(|ui| {
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut app.weather_input)
+                        .hint_text("Your town, e.g. Miami")
+                        .desired_width(200.0),
+                );
+                let enter = field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                if ui.button("Save").clicked() || enter {
+                    app.settings.weather_city = app.weather_input.trim().to_owned();
+                    app.mark_settings_dirty();
+                }
+                let mut fahrenheit = app.settings.weather_fahrenheit;
+                if ui.selectable_label(!fahrenheit, "°C").clicked() {
+                    fahrenheit = false;
+                }
+                if ui.selectable_label(fahrenheit, "°F").clicked() {
+                    fahrenheit = true;
+                }
+                if fahrenheit != app.settings.weather_fahrenheit {
+                    app.settings.weather_fahrenheit = fahrenheit;
+                    app.mark_settings_dirty();
+                }
+            });
+            if let Some(now) = &app.weather.now {
+                ui.label(egui::RichText::new(format!("{}: {}, {}", now.place, now.temperature_text(), now.sky.label())).color(palette.secondary));
+            } else if let Some(error) = &app.weather.error {
+                ui.colored_label(palette.danger, error);
+            } else if !app.settings.weather_city.is_empty() {
+                ui.label(egui::RichText::new("Checking the weather…").color(palette.secondary));
+                ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            }
         });
     if !open {
         app.show_radio_dj = false;
+    }
+}
+
+/// The neon popup for a newly unlocked achievement, at the top of the
+/// window for a few seconds, and the list of them all.
+pub fn achievements(app: &mut App, ctx: &egui::Context) {
+    const SHOWN: f32 = 4.5;
+    if app.achievement_shown.is_none_or(|(_, at)| at.elapsed().as_secs_f32() > SHOWN)
+        && let Some(next) = app.achievement_popups.pop_front()
+    {
+        app.achievement_shown = Some((next, std::time::Instant::now()));
+        crate::sink::play_static(250);
+    }
+    if let Some((id, at)) = app.achievement_shown {
+        let age = at.elapsed().as_secs_f32();
+        if age > SHOWN {
+            app.achievement_shown = None;
+        } else if let Some(achievement) = crate::achievements::find(id) {
+            ctx.request_repaint();
+            // Slides down, holds, and slides back up.
+            let shown = (age / 0.35).min(1.0).min((SHOWN - age) / 0.35);
+            let eased = 1.0 - (1.0 - shown).powi(3);
+            let neon = app.vibe.neon();
+            let screen = ctx.content_rect();
+            egui::Area::new(egui::Id::new("vicetune-achievement"))
+                .order(egui::Order::Foreground)
+                .interactable(false)
+                .fixed_pos(pos2(screen.center().x - 170.0, screen.top() - 80.0 + 110.0 * eased))
+                .show(ctx, |ui| {
+                    let rect = egui::Rect::from_min_size(ui.cursor().min, vec2(340.0, 64.0));
+                    ui.allocate_rect(rect, egui::Sense::hover());
+                    let painter = ui.painter();
+                    let flicker = 0.75 + 0.25 * ((age * 23.0).sin() * (age * 7.0).sin()).abs().max(if age > 0.6 { 1.0 } else { 0.0 });
+                    for (grow, alpha) in [(10.0, 0.08), (6.0, 0.14), (3.0, 0.25)] {
+                        painter.rect_stroke(rect.expand(grow), 16.0, egui::Stroke::new(2.0, neon.gamma_multiply(alpha * flicker)), egui::StrokeKind::Outside);
+                    }
+                    painter.rect_filled(rect, 12.0, egui::Color32::from_rgba_unmultiplied(12, 6, 24, 235));
+                    painter.rect_stroke(rect, 12.0, egui::Stroke::new(2.0, neon.gamma_multiply(flicker)), egui::StrokeKind::Inside);
+                    painter.text(rect.left_center() + vec2(30.0, 0.0), Align2::CENTER_CENTER, "★", egui::FontId::proportional(28.0), neon);
+                    painter.text(rect.left_top() + vec2(56.0, 12.0), Align2::LEFT_TOP, "ACHIEVEMENT UNLOCKED", theme::bold(10.0), neon.gamma_multiply(0.9));
+                    painter.text(rect.left_top() + vec2(56.0, 26.0), Align2::LEFT_TOP, achievement.name, theme::bold(17.0), egui::Color32::WHITE);
+                    painter.text(rect.left_top() + vec2(56.0, 46.0), Align2::LEFT_TOP, achievement.done, egui::FontId::proportional(11.0), egui::Color32::from_gray(190));
+                });
+        }
+    }
+    if !app.show_achievements {
+        return;
+    }
+    let palette = app.palette;
+    let mut open = true;
+    egui::Window::new("Achievements")
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .default_width(420.0)
+        .show(ctx, |ui| {
+            let total = crate::achievements::ALL.len();
+            let have = crate::achievements::ALL.iter().filter(|a| app.settings.achievements.contains_key(a.id)).count();
+            ui.label(egui::RichText::new(format!("{have} of {total} unlocked")).strong());
+            ui.add_space(6.0);
+            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                for achievement in crate::achievements::ALL {
+                    let unlocked = app.settings.achievements.get(achievement.id);
+                    ui.horizontal(|ui| {
+                        let star = if unlocked.is_some() { app.vibe.neon() } else { palette.outline };
+                        ui.label(egui::RichText::new("★").size(20.0).color(star));
+                        ui.vertical(|ui| match unlocked {
+                            Some(&at) => {
+                                ui.label(egui::RichText::new(achievement.name).strong());
+                                let when = jiff::Timestamp::from_second(at)
+                                    .map(|at| at.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %b %Y").to_string())
+                                    .unwrap_or_default();
+                                ui.label(egui::RichText::new(format!("{} {when}", achievement.done)).small().color(palette.secondary));
+                            }
+                            None => {
+                                ui.label(egui::RichText::new(if achievement.hint.is_some() { achievement.name } else { "???" }).color(palette.secondary));
+                                ui.label(egui::RichText::new(achievement.hint.unwrap_or("A secret. Keep listening.")).small().color(palette.secondary));
+                            }
+                        });
+                    });
+                    ui.add_space(4.0);
+                }
+            });
+        });
+    if !open {
+        app.show_achievements = false;
     }
 }
 
