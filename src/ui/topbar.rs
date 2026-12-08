@@ -613,8 +613,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 {
                     app.actions.push(Action::ToggleWinampWindow);
                 }
-                // The car button offers the car radio, the dashboard for a
-                // car PC or tablet, and karaoke.
+                // The car button offers the car radio and the other
+                // ViceTune extras.
                 let car = theme::icon_button(
                     ui,
                     Icon::Car,
@@ -637,29 +637,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                 .to_owned(),
                                 Action::ToggleCarRadio,
                             ),
-                            (
-                                Icon::Tablet,
-                                super::keys::platform_shortcut(
-                                    &gettext(locale, "Dashboard (Ctrl+Shift+D)"),
-                                    &gettext(locale, "Dashboard (Cmd+Shift+D)"),
-                                )
-                                .to_owned(),
-                                Action::SetDashboard(true),
-                            ),
-                            (
-                                Icon::Mic,
-                                super::keys::platform_shortcut(
-                                    &gettext(locale, "Karaoke (Ctrl+Shift+L)"),
-                                    &gettext(locale, "Karaoke (Cmd+Shift+L)"),
-                                )
-                                .to_owned(),
-                                Action::SetKaraoke(true),
-                            ),
                         ];
                         let items = items.into_iter().chain([
                             (Icon::Share, gettext(locale, "Share now playing").to_string(), Action::OpenShareCard),
                             (Icon::Trophy, gettext(locale, "Vice Wrapped").to_string(), Action::OpenWrapped),
-                            (Icon::Smartphone, gettext(locale, "Phone remote").to_string(), Action::ShowPhoneRemote),
                             (Icon::Headphones, gettext(locale, "Radio DJ").to_string(), Action::ShowRadioDj),
                             (Icon::Sparkles, gettext(locale, "Achievements").to_string(), Action::ShowAchievements),
                             (Icon::Settings, gettext(locale, "ViceTune settings").to_string(), Action::ShowViceSettings),

@@ -49,7 +49,7 @@ The equaliser and the spectrum use the sound of the built-in player on this comp
 
 ## Radio stations that play themselves
 
-On the car radio, an **empty** preset button is that station's own sound: VICE plays synthwave, NEON club hits, PALM chill, OCEAN summer hits, SUNSET 80s hits and NIGHT night-drive music. ViceTune first looks for a playlist in your library whose name matches the mood (say, "Chill vibes" for PALM), then for the best Spotify playlist, and plays it shuffled. A button you stored a preset on plays that instead. The phone remote has the six stations too.
+On the car radio, an **empty** preset button is that station's own sound: VICE plays synthwave, NEON club hits, PALM chill, OCEAN summer hits, SUNSET 80s hits and NIGHT night-drive music. ViceTune first looks for a playlist in your library whose name matches the mood (say, "Chill vibes" for PALM), then for the best Spotify playlist, and plays it shuffled. A button you stored a preset on plays that instead.
 
 Every station has its own **DJ**, with a name, a personality and a realistic voice:
 
@@ -102,10 +102,6 @@ The chip stays between the two songs and plays whenever that playlist plays in i
 
 Car button → **Share now playing** makes a neon card of the song, its cover and the scene. **Vice Wrapped** sums up your last seven days of listening in ViceTune: hours listened, songs, artists, your streak, top songs and artists, your biggest day and prime time, and a rank from STREET LEVEL to KING OF THE CITY. Wrapped opens with a short intro: a square, a green circle and a triangle pop in on a dark stage, orbit, gather, and the square grows into the card while the circle bursts into a neon ring (click to skip). The same intro is in `docs/wrapped-intro.css` for the web. **Save & copy picture** copies the card to the clipboard and saves it as a PNG in **Pictures\ViceTune**.
 
-## Phone remote
-
-Car button → **Phone remote**, then turn it on and scan the QR code with your phone's camera. Your phone gets a big remote with play, skip, volume, shuffle, like and the six stations, with no app to install. The phone has to be on the same Wi-Fi. Windows may ask once whether to allow ViceTune on private networks; allow it. The address has a secret key in it; **New link** makes a new one, and the old link stops working.
-
 ## Windows integration
 
 The song shows in the Windows volume popup and on the lock screen, media keys and headphone buttons work, and play, previous and next buttons sit under the taskbar thumbnail.
@@ -126,25 +122,21 @@ ViceTune plays the music itself, so its equaliser changes the real sound. Beside
 
 **Settings → Appearance → ViceTune colours** recolours the whole app to match a neon scene: **Vice Night** (pink and violet, with the Neon Skyline), **Sunset** (orange and rose, with Vice Sunset) or **Ocean** (teal, with Ocean Drive). **Time of day** switches by itself: Ocean by day, Sunset from 5 pm, Vice Night after 9 pm.
 
-## Karaoke
-
-Car button → **Karaoke**, the mic button on the lyrics panel, or **Ctrl+Shift+L**. The lyrics fill the screen in big neon letters over the moving neon scene. The line being sung lights up from left to right, with the line before above and the next two below. Esc leaves.
-
-## Dashboard
-
-Car button → **Dashboard**, or **Ctrl+Shift+D**: a full-screen layout for a car PC or tablet, with a clock, a big cover, extra-large play, skip, shuffle and repeat buttons, a thick seek bar you can tap, and big volume, like, karaoke and car radio buttons. Esc leaves.
-
 ## Discord status
 
 While the Discord app is open on the same computer, your profile shows **Listening to ViceTune** with the song, artist, cover and time left. It clears when you pause. Turn it off under **Settings → Appearance → Discord status**.
 
+## Liquid glass
+
+ViceTune's look: ink swirling in dark water behind the whole window, in the colours of the song that's playing, with the sidebar, the player bar, cards and windows as dark see-through glass with hairline edges and white pill buttons. The ink drifts while music plays, swells on the beat, and holds still when nothing plays. ViceTune settings → Look sets the background (Liquid, Cover or Plain), how strongly it shows, and turns liquid glass off. Choosing a theme in Settings also turns it off, so the theme shows; turn it back on in Settings → Appearance → Liquid glass.
+
 ## It feels alive
 
-Everything below can be adjusted in **ViceTune settings**: the car button → ViceTune settings, or Settings → Appearance → ViceTune settings. It has tabs for Look, Motion & beat, Weather & sky, Radio & DJs, Achievements, Home & queue, and Phone & Discord, plus *Reset to defaults*.
+Everything below can be adjusted in **ViceTune settings**: the car button → ViceTune settings, or Settings → Appearance → ViceTune settings. It has tabs for Look, Motion & beat, Weather & sky, Radio & DJs, Achievements, Home & queue, and Discord, plus *Reset to defaults*.
 
 - **Colours from the cover.** The neon glow, the player bar's edge, the scenes and the visualizer take the most vivid colour of the playing song's cover, and fade into the next song's colour when it changes. (A Neon theme, when one is chosen, keeps its own colours.)
-- **The cover behind everything.** The playing song's cover, softened, fills the background behind the pages. It drifts slowly, swells on every beat, and crossfades into the next song's cover. Turn it off in Settings → Appearance → Cover background.
-- **Moves with the beat.** ViceTune hears the kick drum in what is playing on your computer: the play button's ring, the player bar's neon edge, the car radio's display, the karaoke words and the Home station tiles all pulse with it.
+- **The cover behind everything.** Choose Background → Cover in ViceTune settings and the playing song's cover, softened, fills the background instead of the ink. It drifts slowly, swells on every beat, and crossfades into the next song's cover.
+- **Moves with the beat.** ViceTune hears the kick drum in what is playing on your computer: the play button's ring, the player bar's neon edge, the car radio's display and the Home station tiles all pulse with it.
 - **Smooth motion.** Pages slide in, a new song's cover zooms in gently, and a title too long for the player bar scrolls like a radio display. Windows' "reduce animations" setting turns this off.
 - **Weather and time.** Type your town under *Weather outside* in the Radio DJ window (car button → Radio DJ). The scenes then rain, snow, fog over or storm when it does where you are, the sky darkens with the real time of day, the moon shows tonight's real phase, and the car radio shows the outside temperature. The weather comes from [Open-Meteo](https://open-meteo.com), only once you name a town, every 20 minutes.
 - **DJs that know your music.** The AI DJ is told what you have been playing tonight, an artist on repeat ("three Kavinsky in a row"), your number one artist this week from Vice Wrapped, when you come back after a break, and the weather outside, and works one of them in when it fits.

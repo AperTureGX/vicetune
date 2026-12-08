@@ -582,6 +582,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             paint_expanded_art(app, ui, rect);
         }
     });
+    // Liquid glass: a hairline where the glass panel meets the page.
+    if palette.glass {
+        let edge = response.response.rect;
+        ui.painter().vline(edge.right() - 0.5, edge.y_range(), egui::Stroke::new(1.0, palette.outline));
+    }
     let width = response.response.rect.width();
     if (width - app.settings.sidebar_width).abs() > 1.0
         && super::panel_width_chosen(ui.ctx(), "sidebar", &fit)

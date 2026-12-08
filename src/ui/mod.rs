@@ -15,8 +15,6 @@ pub mod library;
 pub mod login;
 pub mod extras;
 pub mod vice_settings;
-mod karaoke;
-mod dashboard;
 mod lyrics;
 pub mod new_releases;
 pub mod player_bar;
@@ -97,7 +95,6 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         );
     }
-    extras::remote_window(app, ctx);
     extras::radio_dj_window(app, ctx);
     extras::achievements(app, ctx);
     vice_settings::window(app, ctx);
@@ -109,18 +106,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         caption_buttons(ui, &app.palette, app.locale);
         return;
     }
-    if app.karaoke || app.dashboard {
-        if app.karaoke {
-            karaoke::show(app, ui);
-        } else {
-            dashboard::show(app, ui);
-        }
-        devices::popup(app, ctx);
-        dialogs::show(app, ctx);
-        toasts(app, ctx, 20.0);
-        caption_buttons(ui, &app.palette, app.locale);
-        return;
-    }
+    backdrop(app, ui);
     player_bar::show(app, ui);
     if app.lyrics_fullscreen.is_some() {
         lyrics::fullscreen(app, ui);
@@ -334,11 +320,12 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
+    // The background behind the whole window shows through the page.
+    let plain = app.settings.background == crate::settings::Backdrop::Plain && !palette.glass;
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(palette.window))
+        .frame(Frame::new().fill(if plain { palette.window } else { Color32::TRANSPARENT }))
         .show(ui, |ui| {
             let rect = ui.max_rect();
-            cover_backdrop(app, ui, rect);
             let page = app.page().clone();
             let overview = matches!(
                 page,
@@ -356,7 +343,10 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
                 if app.album_pages.get(id).is_some_and(|page| page.prerelease.is_some()));
             // Countdown pages own their hero gradient. The generic artwork wash
             // otherwise leaves an unrelated color band behind the search bar.
-            if !countdown && let Some((top, bottom)) = header_wash(&palette, overview, tint) {
+            if !countdown
+                && !palette.glass
+                && let Some((top, bottom)) = header_wash(&palette, overview, tint)
+            {
                 widgets::paint_vertical_gradient(ui, header_rect(rect, scrolled), top, bottom);
             }
             ui.spacing_mut().item_spacing = vec2(8.0, 6.0);
@@ -429,15 +419,37 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
 /// The playing song's cover, softened and darkened, filling the page behind
 /// everything. It drifts slowly, swells on each beat, and crossfades when
 /// the song changes.
+/// What fills the window behind everything: the liquid ink, the softened
+/// cover, or the plain colour.
+fn backdrop(app: &mut App, ui: &egui::Ui) {
+    let rect = ui.max_rect();
+    let reduced = crate::motion::reduced(ui.ctx()) || !app.settings.backdrop_motion;
+    let playing = app.now_playing().is_some_and(|now| now.playing);
+    let pulse = if playing && !reduced { app.vibe.pulse() } else { 0.0 };
+    let strength = app.settings.backdrop_strength.clamp(0.25, 2.0);
+    match app.settings.background {
+        crate::settings::Backdrop::Liquid => {
+            app.liquid.paint(ui.painter(), rect, pulse, strength);
+            if playing && !reduced {
+                ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+            }
+        }
+        crate::settings::Backdrop::Cover => {
+            ui.painter().rect_filled(rect, 0.0, app.palette.window);
+            cover_backdrop(app, ui, rect);
+        }
+        crate::settings::Backdrop::Plain => {
+            ui.painter().rect_filled(rect, 0.0, app.palette.window);
+        }
+    }
+}
+
 fn cover_backdrop(app: &mut App, ui: &egui::Ui, rect: egui::Rect) {
     #[derive(Clone)]
     struct Shown {
         uri: String,
         previous: Option<egui::TextureHandle>,
         since: f64,
-    }
-    if !app.settings.cover_backdrop {
-        return;
     }
     let Some(now) = app.now_playing() else { return };
     // The small cover blurs more when it is enlarged; the large one is the

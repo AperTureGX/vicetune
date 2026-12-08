@@ -3,7 +3,7 @@
 //! themselves: a screenshot of the window, cropped to the card, saved to
 //! Pictures and copied to the clipboard.
 
-use egui::{Align2, Color32, Rect, Sense, Stroke, pos2, vec2};
+use egui::{Align2, Color32, Rect, Stroke, pos2, vec2};
 
 use crate::app::App;
 use crate::theme::{self, Icon};
@@ -389,72 +389,6 @@ fn lerp_colour(from: Color32, to: Color32, t: f32) -> Color32 {
 
 fn lerp_rect(from: Rect, to: Rect, t: f32) -> Rect {
     Rect::from_min_max(from.min.lerp(to.min, t), from.max.lerp(to.max, t))
-}
-
-/// The phone remote's window: its QR code, its address and its switch.
-pub fn remote_window(app: &mut App, ctx: &egui::Context) {
-    if !app.show_remote {
-        return;
-    }
-    let palette = app.palette;
-    let mut open = true;
-    egui::Window::new("Phone remote")
-        .open(&mut open)
-        .collapsible(false)
-        .resizable(false)
-        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-        .default_width(340.0)
-        .show(ctx, |ui| {
-            ui.label("Scan the code with your phone's camera to get a big remote for ViceTune. Your phone needs to be on the same Wi-Fi.");
-            ui.add_space(8.0);
-            let mut on = app.settings.remote_enabled;
-            if ui.checkbox(&mut on, "Phone remote on").changed() {
-                app.settings.remote_enabled = on;
-                app.remote_error = None;
-                app.actions.push(crate::model::Action::SettingsChanged);
-            }
-            ui.add_space(8.0);
-            if let Some(error) = &app.remote_error {
-                ui.colored_label(palette.danger, format!("The remote couldn't start: {error}"));
-            }
-            if let Some((url, qr, qr_width)) = app
-                .phone_remote
-                .as_ref()
-                .map(|remote| (remote.url.clone(), remote.qr.clone(), remote.qr_width))
-            {
-                let side = 260.0;
-                let (rect, _) = ui.allocate_exact_size(vec2(side, side), Sense::hover());
-                let painter = ui.painter();
-                painter.rect_filled(rect, 8.0, Color32::WHITE);
-                let quiet = 3.0;
-                let cells = qr_width as f32 + quiet * 2.0;
-                let cell = side / cells;
-                for (index, dark) in qr.iter().enumerate() {
-                    if *dark {
-                        let (row, column) = (index / qr_width, index % qr_width);
-                        let at = rect.min + vec2((column as f32 + quiet) * cell, (row as f32 + quiet) * cell);
-                        painter.rect_filled(Rect::from_min_size(at, vec2(cell + 0.3, cell + 0.3)), 0.0, Color32::BLACK);
-                    }
-                }
-                ui.add_space(6.0);
-                ui.label(egui::RichText::new(&url).monospace().size(12.0));
-                ui.horizontal(|ui| {
-                    if ui.button("Copy link").clicked() {
-                        ui.ctx().copy_text(url.clone());
-                    }
-                    if ui.button("New link").on_hover_text("Phones with the old link can no longer control ViceTune").clicked() {
-                        app.settings.remote_token = crate::remote::new_token();
-                        app.phone_remote = None;
-                        app.actions.push(crate::model::Action::SettingsChanged);
-                    }
-                });
-                ui.add_space(4.0);
-                ui.small("Windows may ask to allow ViceTune on private networks the first time. Allow it so your phone can connect.");
-            }
-        });
-    if !open {
-        app.show_remote = false;
-    }
 }
 
 /// The Radio DJ window: the six station hosts (each can be heard), how

@@ -1366,10 +1366,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ),
         ),
         RowText::new(
-            gettext(locale, "Cover background"),
+            gettext(locale, "Liquid glass"),
             gettext(
                 locale,
-                "Show the playing song's cover, softened, behind the pages, moving with the beat.",
+                "See-through dark glass over swirling ink in the playing cover's colours.",
             ),
         ),
         RowText::new(
@@ -1557,8 +1557,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 &appearance,
                 &appearance_rows[15],
                 |ui| {
-                    let label = gettext(locale, "Cover background");
-                    if widgets::switch(ui, &palette, &label, &mut app.settings.cover_backdrop)
+                    let label = gettext(locale, "Liquid glass");
+                    if widgets::switch(ui, &palette, &label, &mut app.settings.glass)
                         .changed()
                     {
                         changed = true;

@@ -1838,7 +1838,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
             }
             // Full screen lyrics with MilkDrop behind them, on whatever is
             // in the demo's presets folder.
-            "share" | "wrapped" | "remote" => {
+            "share" | "wrapped" => {
                 app.winamp.demo_sounding = true;
                 play_here(app);
                 app.local.playback = crate::player::Playback::Playing;
@@ -1865,25 +1865,8 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
                 }
                 match surface {
                     "share" => app.actions.push(crate::model::Action::OpenShareCard),
-                    "wrapped" => app.actions.push(crate::model::Action::OpenWrapped),
-                    _ => {
-                        app.settings.remote_enabled = true;
-                        app.actions.push(crate::model::Action::ShowPhoneRemote);
-                    }
+                    _ => app.actions.push(crate::model::Action::OpenWrapped),
                 }
-            }
-            // ViceTune's full-window modes, playing here.
-            "karaoke" | "dashboard" => {
-                app.lyrics = Loadable::Loaded(Some(sample_lyrics()));
-                app.lyrics_uri = app.now_playing().map(|now| now.uri);
-                app.winamp.demo_sounding = true;
-                play_here(app);
-                app.local.playback = crate::player::Playback::Playing;
-                app.actions.push(if surface == "karaoke" {
-                    crate::model::Action::SetKaraoke(true)
-                } else {
-                    crate::model::Action::SetDashboard(true)
-                });
             }
             "lyrics-immersive" => {
                 app.demo_lyrics_milkdrop(true);

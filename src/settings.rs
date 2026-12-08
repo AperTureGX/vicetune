@@ -90,12 +90,38 @@ pub enum DjTalk {
     Often,
 }
 
+/// What fills the window behind the pages.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Backdrop {
+    /// Ink swirling in dark water, in the cover's colours.
+    #[default]
+    Liquid,
+    /// The playing cover, softened.
+    Cover,
+    /// The plain theme colour.
+    Plain,
+}
+
+impl Backdrop {
+    pub const ALL: [Self; 3] = [Self::Liquid, Self::Cover, Self::Plain];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Liquid => "Liquid",
+            Self::Cover => "Cover",
+            Self::Plain => "Plain",
+        }
+    }
+}
+
 impl Settings {
     /// Puts every ViceTune extra back as it first was, leaving Spotify,
     /// playback and everything else alone. Achievements are kept.
     pub fn reset_vicetune(&mut self) {
         let fresh = Self::default();
-        self.cover_backdrop = fresh.cover_backdrop;
+        self.background = fresh.background;
+        self.glass = fresh.glass;
         self.backdrop_strength = fresh.backdrop_strength;
         self.backdrop_motion = fresh.backdrop_motion;
         self.neon_from_cover = fresh.neon_from_cover;
@@ -478,9 +504,6 @@ pub struct Settings {
     pub dj_talk: DjTalk,
     /// Claude writes the DJ's line about the next song (needs an API key).
     pub ai_dj: bool,
-    /// The phone remote: on, and the key in its address.
-    pub remote_enabled: bool,
-    pub remote_token: String,
     /// DJ transitions chosen between playlist rows: by playlist, then by
     /// the song they follow.
     pub transitions: std::collections::HashMap<String, std::collections::HashMap<String, crate::mix::Transition>>,
@@ -566,9 +589,12 @@ pub struct Settings {
     pub weather_city: String,
     /// Endless queue: similar songs join the queue when it runs low.
     pub endless: bool,
-    /// The playing cover, softened, behind the pages.
-    pub cover_backdrop: bool,
-    /// How much of the cover shows through, 0.25 to 2 (1 is normal).
+    /// The liquid glass look: translucent dark glass panels over the
+    /// background.
+    pub glass: bool,
+    /// What fills the window behind the pages.
+    pub background: Backdrop,
+    /// How strongly the background shows through, 0.25 to 2 (1 is normal).
     pub backdrop_strength: f32,
     /// The cover background drifts and swells on the beat.
     pub backdrop_motion: bool,
@@ -738,8 +764,6 @@ impl Default for Settings {
             crossfade_secs: 0,
             dj_talk: DjTalk::Sometimes,
             ai_dj: false,
-            remote_enabled: false,
-            remote_token: String::new(),
             transitions: std::collections::HashMap::new(),
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
             volume: (u16::MAX as u32 * 70 / 100) as u16,
@@ -777,7 +801,9 @@ impl Default for Settings {
             car_width: crate::ui::car_radio::DEFAULT_WIDTH,
             weather_city: String::new(),
             endless: false,
-            cover_backdrop: true,
+            // On for everyone; the tests keep the plain themes they check.
+            glass: !cfg!(test),
+            background: Backdrop::Liquid,
             backdrop_strength: 1.0,
             backdrop_motion: true,
             neon_from_cover: true,

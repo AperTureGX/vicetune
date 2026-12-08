@@ -215,7 +215,6 @@ hmac = "0.12"
 pbkdf2 = "0.12"
 aes = "0.8"
 ctr = "0.9"
-qrcode = { version = "0.14", default-features = false }
 bzip2 = "0.6"
 
 [target.'cfg(unix)'.dependencies]

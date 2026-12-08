@@ -6,7 +6,7 @@ use egui::{Align, Layout, RichText, vec2};
 
 use crate::app::App;
 use crate::model::Action;
-use crate::settings::{DjTalk, PlayerBarVis, ViceTheme};
+use crate::settings::{Backdrop, DjTalk, PlayerBarVis, ViceTheme};
 use crate::theme::{self, Palette};
 use crate::ui::widgets;
 
@@ -41,7 +41,7 @@ impl Tab {
             Self::Radio => "Radio & DJs",
             Self::Rewards => "Achievements",
             Self::HomeQueue => "Home & queue",
-            Self::Connections => "Phone & Discord",
+            Self::Connections => "Discord",
         }
     }
 }
@@ -187,18 +187,24 @@ fn look(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
         app.actions.push(Action::SetViceTheme(mode));
     }
     let s = &mut app.settings;
-    heading(ui, palette, "Cover background");
-    row(ui, palette, "Cover behind the pages", "The playing song's cover, softened, fills the background.", |ui| {
-        changed |= toggle(ui, palette, "Cover background", &mut s.cover_backdrop);
+    heading(ui, palette, "Liquid glass");
+    row(ui, palette, "Liquid glass", "Panels, cards and the player bar turn to dark see-through glass, with white pill buttons.", |ui| {
+        changed |= toggle(ui, palette, "Liquid glass", &mut s.glass);
     });
-    row(ui, palette, "How much it shows", "Lower keeps the pages calm; higher lets the cover shine through.", |ui| {
+    row(ui, palette, "Background", "Liquid: ink swirling in the playing cover's colours. Cover: the cover itself, softened. Plain: no background.", |ui| {
+        if let Some(background) = choices(ui, palette, s.background, &Backdrop::ALL.map(|b| (b, b.label()))) {
+            s.background = background;
+            changed = true;
+        }
+    });
+    row(ui, palette, "How much it shows", "Lower keeps the pages calm; higher lets the background shine through.", |ui| {
         changed |= ui
-            .add_enabled(s.cover_backdrop, egui::Slider::new(&mut s.backdrop_strength, 0.25..=2.0).show_value(false))
+            .add_enabled(s.background != Backdrop::Plain, egui::Slider::new(&mut s.backdrop_strength, 0.25..=2.0).show_value(false))
             .changed();
     });
     heading(ui, palette, "Player bar");
     let mut vis = None;
-    row(ui, palette, "Visualizer", "What moves behind the player bar's controls while a song plays here.", |ui| {
+    row(ui, palette, "Visualizer", "What moves behind the player bar's controls while a song plays here. With liquid glass on, only Spectrum and Waveform show, so the bar stays see-through.", |ui| {
         egui::ComboBox::from_id_salt("vicetune-settings-vis")
             .selected_text(s.player_bar_vis.label())
             .show_ui(ui, |ui| {
@@ -223,7 +229,7 @@ fn motion(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
         ui.label(RichText::new("Windows is set to reduce animations, so ViceTune keeps still whatever you choose here.").color(palette.secondary));
     }
     heading(ui, palette, "The beat");
-    row(ui, palette, "Beat strength", "How hard the play button, neon edges, car radio, karaoke words, station tiles and cover background pulse. All the way left: still.", |ui| {
+    row(ui, palette, "Beat strength", "How hard the play button, neon edges, car radio, station tiles and the background pulse. All the way left: still.", |ui| {
         let label = match s.beat_strength {
             x if x <= 0.01 => "Off".to_owned(),
             x => format!("{:.0}%", x * 100.0),
@@ -231,8 +237,8 @@ fn motion(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
         ui.label(label);
         changed |= ui.add(egui::Slider::new(&mut s.beat_strength, 0.0..=2.0).show_value(false)).changed();
     });
-    row(ui, palette, "Cover background moves", "The cover behind the pages drifts slowly and swells on the beat.", |ui| {
-        changed |= toggle(ui, palette, "Cover background moves", &mut s.backdrop_motion);
+    row(ui, palette, "Background moves", "The ink swirls, or the cover drifts, while music plays, and swells on the beat.", |ui| {
+        changed |= toggle(ui, palette, "Background moves", &mut s.backdrop_motion);
     });
     heading(ui, palette, "Smooth motion");
     row(ui, palette, "Pages slide in", "A new page slides in from the side instead of appearing at once.", |ui| {
@@ -392,16 +398,6 @@ fn home_queue(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
 fn connections(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
     let mut changed = false;
     let s = &mut app.settings;
-    heading(ui, palette, "Phone remote");
-    row(ui, palette, "Phone remote", "Control ViceTune from your phone on the same Wi-Fi.", |ui| {
-        if ui.button("Show QR code").clicked() {
-            app.actions.push(Action::ShowPhoneRemote);
-        }
-        if toggle(ui, palette, "Phone remote", &mut s.remote_enabled) {
-            app.remote_error = None;
-            changed = true;
-        }
-    });
     heading(ui, palette, "Discord");
     row(ui, palette, "Discord status", "Show \"Listening to\" the playing song on your Discord profile while Discord is open.", |ui| {
         changed |= toggle(ui, palette, "Discord status", &mut s.discord_status);
@@ -411,17 +407,19 @@ fn connections(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::settings::Backdrop;
+
     #[test]
     fn reset_puts_the_extras_back_and_keeps_achievements() {
         let mut settings = crate::settings::Settings::default();
         settings.beat_strength = 0.0;
-        settings.cover_backdrop = false;
+        settings.background = Backdrop::Plain;
         settings.endless_count = 30;
         settings.weather_city = "Miami".into();
         crate::achievements::unlock(&mut settings.achievements, "on_air");
         settings.reset_vicetune();
         assert_eq!(settings.beat_strength, 1.0);
-        assert!(settings.cover_backdrop);
+        assert_eq!(settings.background, Backdrop::Liquid);
         assert_eq!(settings.endless_count, 10);
         assert_eq!(settings.weather_city, "Miami");
         assert!(settings.achievements.contains_key("on_air"));

@@ -3674,12 +3674,23 @@ pub fn switch(ui: &mut Ui, palette: &Palette, label: &str, on: &mut bool) -> egu
     }
     if ui.is_rect_visible(rect) {
         let t = ui.ctx().animate_bool(response.id, *on);
+        // Liquid glass switches glow green when on, like a status light,
+        // since its accent is white.
+        let on_colour = if palette.glass { Color32::from_rgb(52, 211, 129) } else { palette.accent };
         let fill = egui::lerp(
-            egui::Rgba::from(palette.surface_active)..=egui::Rgba::from(palette.accent),
+            egui::Rgba::from(palette.surface_active)..=egui::Rgba::from(on_colour),
             t,
         );
         ui.painter()
             .rect_filled(rect, rect.height() / 2.0, Color32::from(fill));
+        if palette.glass {
+            ui.painter().rect_stroke(
+                rect,
+                rect.height() / 2.0,
+                egui::Stroke::new(1.0, palette.outline),
+                egui::StrokeKind::Inside,
+            );
+        }
         let knob_x = egui::lerp(rect.left() + 11.0..=rect.right() - 11.0, t);
         ui.painter()
             .circle_filled(pos2(knob_x, rect.center().y), 8.0, Color32::WHITE);

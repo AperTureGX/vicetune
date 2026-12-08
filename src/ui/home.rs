@@ -174,7 +174,8 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
             let (rect, response) = ui.allocate_exact_size(vec2(tile, 64.0), Sense::click());
             let painter = ui.painter();
             let lit = if response.hovered() { 1.0 } else if live { 0.7 + 0.3 * pulse } else { 0.35 };
-            painter.rect_filled(rect, 10.0, egui::Color32::from_rgb(14, 6, 26));
+            let fill = if palette.glass { palette.surface } else { egui::Color32::from_rgb(14, 6, 26) };
+            painter.rect_filled(rect, 10.0, fill);
             painter.rect_stroke(rect, 10.0, egui::Stroke::new(1.5, hue.gamma_multiply(lit)), egui::StrokeKind::Inside);
             painter.rect_stroke(rect.expand(3.0), 13.0, egui::Stroke::new(2.0, hue.gamma_multiply(0.15 * lit)), egui::StrokeKind::Outside);
             painter.text(rect.left_top() + vec2(12.0, 10.0), egui::Align2::LEFT_TOP, station.name, theme::bold(16.0), hue.gamma_multiply(0.5 + 0.5 * lit));
@@ -356,6 +357,14 @@ fn quick_access(app: &mut App, ui: &mut egui::Ui) {
                         palette.surface
                     };
                     ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
+                    if palette.glass {
+                        ui.painter().rect_stroke(
+                            rect,
+                            CornerRadius::same(6),
+                            egui::Stroke::new(1.0, palette.outline),
+                            egui::StrokeKind::Inside,
+                        );
+                    }
                     let cover = Rect::from_min_size(rect.min, Vec2::splat(TILE_HEIGHT));
                     if *liked {
                         super::sidebar::liked_cover(ui, cover, 6.0);

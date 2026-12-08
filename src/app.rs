@@ -534,24 +534,18 @@ pub struct App {
     pub custom_themes: theme::Catalog,
     /// The ViceTune scheme last applied, so Auto notices the hour change.
     pub vice_theme_shown: crate::settings::ViceTheme,
-    /// Karaoke and the dashboard fill the window; each remembers whether the
-    /// window was full screen before.
-    pub karaoke: bool,
-    pub dashboard: bool,
-    pub takeover_was_fullscreen: Option<bool>,
     /// The Discord status, started when first wanted.
     discord: Option<crate::discord::Discord>,
     /// The car radio's station on air, and whether the next search match
     /// should play shuffled (a station's mood playlist).
     pub on_air: Option<crate::radio::OnAir>,
     pub shuffle_search: bool,
-    /// The phone remote while it runs, why it could not start, and the
-    /// dialog with its QR code.
-    pub phone_remote: Option<crate::remote::Remote>,
     /// Tempos heard for songs played here.
     pub tempos: crate::tempo::Memory,
     /// The neon from the cover and the beat's pulse.
     pub vibe: crate::vibe::Vibe,
+    /// The liquid background's ink.
+    pub liquid: crate::liquid::Liquid,
     /// The weather where you are, for the scenes and the car radio.
     pub weather: crate::weather::Weather,
     /// Achievements waiting for their popup, and the one showing since when.
@@ -577,12 +571,9 @@ pub struct App {
     pub show_radio_dj: bool,
     pub ai_key_input: String,
     ai_key_tried: bool,
-    pub remote_error: Option<String>,
-    pub show_remote: bool,
     pub extra_view: Option<crate::ui::extras::ExtraView>,
     pub capture: Option<crate::ui::extras::Capture>,
-    remote_published: Option<(Instant, String)>,
-    waker: Waker,
+
 
     pub auth: AuthStatus,
     pub user: Option<User>,
@@ -1340,15 +1331,12 @@ impl App {
         let mut app = Self {
             custom_themes: theme::Catalog::default(),
             vice_theme_shown: crate::settings::ViceTheme::Off,
-            karaoke: false,
-            dashboard: false,
-            takeover_was_fullscreen: None,
             discord: None,
             on_air: None,
             shuffle_search: false,
-            phone_remote: None,
             tempos: crate::tempo::Memory::default(),
             vibe: crate::vibe::Vibe::default(),
+            liquid: crate::liquid::Liquid::default(),
             weather: crate::weather::Weather::default(),
             achievement_popups: std::collections::VecDeque::new(),
             achievement_shown: None,
@@ -1366,12 +1354,8 @@ impl App {
             show_radio_dj: false,
             ai_key_input: String::new(),
             ai_key_tried: false,
-            remote_error: None,
-            show_remote: false,
             extra_view: None,
             capture: None,
-            remote_published: None,
-            waker: waker.clone(),
             storage_usage: crate::storage::Usage::default(),
             clearing_audio_cache: false,
             dirs,
@@ -4817,7 +4801,6 @@ impl App {
         self.poll_custom_themes(ctx);
         self.update_discord();
         self.update_radio();
-        self.update_remote();
         // Time of day moves Auto from Ocean to Sunset to Vice Night.
         if self.settings.vice_theme == crate::settings::ViceTheme::Auto
             && self.vice_theme_shown != self.vice_theme_now()
@@ -5967,77 +5950,6 @@ impl App {
         }
     }
 
-    /// Runs the phone remote while it is on: publishes the song to it and
-    /// carries out what phones ask.
-    fn update_remote(&mut self) {
-        if cfg!(test) {
-            return;
-        }
-        if !self.settings.remote_enabled {
-            self.phone_remote = None;
-            self.remote_error = None;
-            return;
-        }
-        if self.phone_remote.is_none() && self.remote_error.is_none() {
-            if self.settings.remote_token.len() < 8 {
-                self.settings.remote_token = crate::remote::new_token();
-                self.actions.push(Action::SettingsChanged);
-            }
-            let waker = self.waker.clone();
-            match crate::remote::Remote::start(&self.settings.remote_token, move || waker.wake()) {
-                Ok(remote) => self.phone_remote = Some(remote),
-                Err(error) => self.remote_error = Some(error.to_string()),
-            }
-        }
-        let Some(commands) = self.phone_remote.as_ref().map(crate::remote::Remote::commands) else {
-            return;
-        };
-        for command in commands {
-            use crate::remote::Command;
-            self.achieve("phone_home");
-            match command {
-                Command::TogglePlay => self.actions.push(Action::TogglePlay),
-                Command::Next => self.actions.push(Action::Next),
-                Command::Previous => self.actions.push(Action::Previous),
-                Command::VolumeUp => self.actions.push(Action::VolumeBy(8)),
-                Command::VolumeDown => self.actions.push(Action::VolumeBy(-8)),
-                Command::Shuffle => self.actions.push(Action::ToggleShuffle),
-                Command::Like => {
-                    if let Some(now) = self.now_playing().filter(|now| !now.is_episode) {
-                        self.actions.push(Action::ToggleSaved(now.uri));
-                    }
-                }
-                Command::Station(n) => self.start_station(usize::from(n) - 1),
-            }
-        }
-        let now = self.now_playing();
-        let station = self.on_air.as_ref().map(|on_air| on_air.station);
-        let state = serde_json::json!({
-            "title": now.as_ref().map(|now| now.title.clone()),
-            "artist": now.as_ref().map(|now| now.subtitle.clone()),
-            "art": now.as_ref().and_then(|now| now.art_url.clone().or(now.art_small.clone())),
-            "playing": now.as_ref().is_some_and(|now| now.playing),
-            "position": now.as_ref().map_or(0, |now| now.position_ms),
-            "duration": now.as_ref().map_or(0, |now| now.duration_ms),
-            "volume": now.as_ref().map(|now| now.volume_percent),
-            "shuffle": now.as_ref().is_some_and(|now| now.shuffle),
-            "liked": now.as_ref().and_then(|now| self.is_saved(&now.uri)).unwrap_or(false),
-            "station": station.map(|index| {
-                let info = &crate::radio::STATIONS[index];
-                format!("{} {:.1}", info.name, info.freq)
-            }),
-            "station_index": station,
-        })
-        .to_string();
-        let due = self.remote_published.as_ref().is_none_or(|(at, last)| {
-            *last != state && at.elapsed() > Duration::from_millis(400)
-        });
-        if due && let Some(remote) = &self.phone_remote {
-            remote.publish(state.clone());
-            self.remote_published = Some((Instant::now(), state));
-        }
-    }
-
     /// The cover's neon and the beat, once a frame. While music plays here
     /// the frames keep coming so the pulse can move.
     fn update_vibe(&mut self, ctx: &egui::Context) {
@@ -6053,6 +5965,15 @@ impl App {
             .filter(|_| self.settings.neon_from_cover)
             .map(<[[u8; 3]]>::to_vec);
         self.vibe.strength = self.settings.beat_strength.clamp(0.0, 2.0);
+        if self.settings.background == crate::settings::Backdrop::Liquid {
+            let playing = now.as_ref().is_some_and(|now| now.playing);
+            let moving = playing && self.settings.backdrop_motion && !crate::motion::reduced(ctx);
+            let pulse = if moving { self.vibe.pulse() } else { 0.0 };
+            self.liquid.step(palette.as_deref(), moving, pulse);
+            if !self.liquid.settled(palette.as_deref()) {
+                ctx.request_repaint_after(std::time::Duration::from_millis(33));
+            }
+        }
         self.weather
             .update(&self.settings.weather_city, self.settings.weather_fahrenheit);
         self.vibe
@@ -6357,27 +6278,6 @@ impl App {
             .show(presence);
     }
 
-    /// Karaoke and the dashboard fill the screen; leaving both puts the
-    /// window back as it was.
-    fn takeover_fullscreen(&mut self, ctx: &egui::Context) {
-        let on = self.karaoke || self.dashboard;
-        match (on, self.takeover_was_fullscreen) {
-            (true, None) => {
-                self.takeover_was_fullscreen =
-                    Some(ctx.input(|input| input.viewport().fullscreen.unwrap_or(false)));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
-            }
-            (false, Some(was)) => {
-                self.takeover_was_fullscreen = None;
-                if !was {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                }
-            }
-            _ => {}
-        }
-        ctx.request_repaint();
-    }
-
     /// The ViceTune scheme showing now, Auto resolved by the hour.
     pub fn vice_theme_now(&self) -> crate::settings::ViceTheme {
         self.settings.vice_theme.at_hour(crate::util::local_hour())
@@ -6387,13 +6287,16 @@ impl App {
         if let Some(palette) = Palette::vice(self.vice_theme_now()) {
             return Some(palette);
         }
+        if self.settings.glass {
+            return Some(Palette::glass());
+        }
         self.settings.cached_palette(dark)
     }
 
     fn theme_preference(&self) -> egui::ThemePreference {
         // One palette fixes light or dark; Follow system's light and dark
         // palettes keep following the system.
-        if self.vice_theme_now() != crate::settings::ViceTheme::Off {
+        if self.vice_theme_now() != crate::settings::ViceTheme::Off || self.settings.glass {
             return egui::ThemePreference::Dark;
         }
         if let Some(palette) = self.settings.fixed_palette() {
@@ -14556,23 +14459,6 @@ impl App {
                     .retain(|key| !self.settings.pinned_contexts.contains(key));
                 self.mark_settings_dirty();
             }
-            Action::SetKaraoke(on) => {
-                self.karaoke = on;
-                if on {
-                    self.achieve("mic_drop");
-                    self.dashboard = false;
-                    self.request_lyrics();
-                }
-                self.takeover_fullscreen(ctx);
-            }
-            Action::SetDashboard(on) => {
-                self.dashboard = on;
-                if on {
-                    self.achieve("mission_control");
-                    self.karaoke = false;
-                }
-                self.takeover_fullscreen(ctx);
-            }
             Action::SetTransition { playlist, track, transition } => {
                 if transition.is_some() {
                     self.achieve("dj_booth");
@@ -14593,16 +14479,10 @@ impl App {
             }
             Action::OpenShareCard => {
                 self.achieve("show_off");
-                self.karaoke = false;
-                self.dashboard = false;
-                self.takeover_fullscreen(ctx);
                 self.extra_view = Some(crate::ui::extras::ExtraView::Share);
             }
             Action::OpenWrapped => {
                 self.achieve("year_in_neon");
-                self.karaoke = false;
-                self.dashboard = false;
-                self.takeover_fullscreen(ctx);
                 let recap = crate::wrapped::recap(
                     self.plays.plays(),
                     jiff::Timestamp::now(),
@@ -14610,7 +14490,6 @@ impl App {
                 );
                 self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap, Instant::now()));
             }
-            Action::ShowPhoneRemote => self.show_remote = true,
             Action::ShowAchievements => self.show_achievements = true,
             Action::ShowViceSettings => {
                 self.show_vice_settings = true;
@@ -14644,6 +14523,9 @@ impl App {
                 self.apply_theme(ctx);
             }
             Action::SetTheme(choice) => {
+                // Choosing a theme means wanting to see it: liquid glass,
+                // which paints over every theme, steps aside.
+                self.settings.glass = false;
                 self.settings.theme = choice;
                 self.settings.custom_theme = None;
                 self.settings.custom_theme_cache = None;
@@ -14659,6 +14541,7 @@ impl App {
             }
             Action::SetCustomTheme(filename) => {
                 if let Some(theme) = self.custom_themes.find(&filename) {
+                    self.settings.glass = false;
                     self.settings.custom_theme_cache = Some(theme.clone());
                     self.settings.custom_theme = Some(filename);
                     self.mark_settings_dirty();
@@ -14674,6 +14557,7 @@ impl App {
                 if listed.is_none_or(|theme| theme.is_some())
                     && self.settings.theme_pair.set(base, listed.flatten())
                 {
+                    self.settings.glass = false;
                     self.mark_settings_dirty();
                     self.apply_theme(ctx);
                 }

@@ -36,6 +36,10 @@ pub struct Palette {
     /// it; its alpha is the strength. Transparent leaves the plain window.
     #[serde(default)]
     pub tint: Color32,
+    /// Liquid glass: panels and surfaces are see-through, over the
+    /// background drawn behind the whole window.
+    #[serde(default)]
+    pub glass: bool,
 }
 
 impl Palette {
@@ -59,6 +63,7 @@ impl Palette {
             overlay: Color32::from_rgb(0x22, 0x1e, 0x29),
             shadow: Color32::from_black_alpha(140),
             tint: Color32::TRANSPARENT,
+            glass: false,
         }
     }
 
@@ -82,6 +87,7 @@ impl Palette {
             overlay: Color32::from_rgb(0xff, 0xff, 0xff),
             shadow: Color32::from_black_alpha(50),
             tint: Color32::TRANSPARENT,
+            glass: false,
         }
     }
 
@@ -126,7 +132,35 @@ impl Palette {
             overlay: rgb(window).lerp_to_gamma(rgb(text), 0.08),
             shadow: Color32::from_black_alpha(160),
             tint: Color32::from_rgba_unmultiplied((tint >> 16) as u8, (tint >> 8) as u8, tint as u8, 70),
+            glass: false,
         })
+    }
+
+    /// The liquid glass look: near-black water, dark see-through glass
+    /// with hairline edges, white pills for the main buttons.
+    pub fn glass() -> Self {
+        let glass = |r: u8, g: u8, b: u8, a: u8| Color32::from_rgba_unmultiplied(r, g, b, a);
+        Self {
+            dark: true,
+            window: Color32::from_rgb(5, 5, 9),
+            panel: glass(10, 10, 16, 150),
+            surface: glass(12, 12, 18, 165),
+            surface_hover: glass(30, 30, 40, 185),
+            surface_active: glass(46, 46, 58, 200),
+            outline: glass(255, 255, 255, 26),
+            text: Color32::from_rgb(242, 242, 246),
+            secondary: Color32::from_rgb(158, 158, 170),
+            dim: Color32::from_rgb(98, 98, 110),
+            accent: Color32::from_rgb(236, 236, 241),
+            accent_hover: Color32::WHITE,
+            on_accent: Color32::from_rgb(10, 10, 14),
+            danger: Color32::from_rgb(0xf5, 0x71, 0x7f),
+            warning: Color32::from_rgb(0xf2, 0xb8, 0x5c),
+            overlay: glass(16, 16, 24, 238),
+            shadow: Color32::from_black_alpha(170),
+            tint: Color32::TRANSPARENT,
+            glass: true,
+        }
     }
 
     /// A colour derived from album art, softened so it can sit behind text.
@@ -890,6 +924,15 @@ fn soft_button_inner(
             palette.surface
         };
         ui.painter().rect_filled(rect, rect.height() / 2.0, fill);
+        // Liquid glass pills carry a hairline edge, as glass catches light.
+        if palette.glass && !active {
+            ui.painter().rect_stroke(
+                rect,
+                rect.height() / 2.0,
+                Stroke::new(1.0, if hovered { palette.secondary.gamma_multiply(0.6) } else { palette.outline }),
+                egui::StrokeKind::Inside,
+            );
+        }
         let mut x = rect.left() + padding.x;
         if let Some(icon) = icon {
             let icon = if dismiss.is_some() && hovered {

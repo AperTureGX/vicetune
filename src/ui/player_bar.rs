@@ -146,6 +146,15 @@ fn visualizer(app: &mut App, ui: &egui::Ui, rect: Rect, now: Option<&NowPlaying>
     // would wash it out.
     let strength = if dark { 1.0 } else { LIGHT_STRENGTH };
     let painter = ui.painter().with_clip_rect(rect);
+    // Liquid glass keeps the bar see-through: the neon scenes, which paint
+    // a whole picture, give way to the ink behind.
+    let scene = matches!(
+        mode,
+        PlayerBarVis::ViceSunset | PlayerBarVis::NeonSkyline | PlayerBarVis::OceanDrive | PlayerBarVis::NeonSigns
+    );
+    if app.palette.glass && scene {
+        return false;
+    }
     match mode {
         PlayerBarVis::Off => false,
         PlayerBarVis::Spectrum => {

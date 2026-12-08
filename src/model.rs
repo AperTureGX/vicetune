@@ -1431,10 +1431,7 @@ pub enum Action {
     ToggleWinampWindow,
     /// Enter or leave ViceTune's car radio mode.
     ToggleCarRadio,
-    /// Full-screen karaoke lyrics over the neon scene.
-    SetKaraoke(bool),
-    /// The full-screen car PC and tablet layout.
-    SetDashboard(bool),
+
     /// The "Now playing" card to share, Vice Wrapped, the phone remote.
     OpenShareCard,
     /// Chooses the transition after `track` in `playlist`; none goes back
@@ -1445,7 +1442,6 @@ pub enum Action {
         transition: Option<crate::mix::Transition>,
     },
     OpenWrapped,
-    ShowPhoneRemote,
     /// The Radio DJ window: the station hosts, how often they talk, the AI DJ.
     ShowRadioDj,
     /// Opens the list of ViceTune achievements.
