@@ -425,11 +425,10 @@ fn backdrop(app: &mut App, ui: &egui::Ui) {
     let rect = ui.max_rect();
     let reduced = crate::motion::reduced(ui.ctx()) || !app.settings.backdrop_motion;
     let playing = app.now_playing().is_some_and(|now| now.playing);
-    let pulse = if playing && !reduced { app.vibe.pulse() } else { 0.0 };
     let strength = app.settings.backdrop_strength.clamp(0.25, 2.0);
     match app.settings.background {
         crate::settings::Backdrop::Liquid => {
-            app.liquid.paint(ui.painter(), rect, pulse, strength);
+            app.liquid.paint(ui.painter(), rect, strength);
             if playing && !reduced {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             }
@@ -502,16 +501,15 @@ fn cover_backdrop(app: &mut App, ui: &egui::Ui, rect: egui::Rect) {
             }
         }
     }
-    // A veil of the window's colour keeps the words readable; it thins a
-    // little on each beat so the cover breathes through.
+    // A veil of the window's colour keeps the words readable. It stays
+    // steady on the beat: the cover moves, it never flashes.
     let window = app.palette.window;
     let (top, bottom) = if app.palette.dark { (0.62, 0.86) } else { (0.72, 0.9) };
     // Strength scales how much of the cover shows through the veil.
     let strength = app.settings.backdrop_strength.clamp(0.25, 2.0);
     let (top, bottom) = (1.0 - (1.0 - top) * strength, 1.0 - (1.0 - bottom) * strength);
-    let lift = 0.10 * pulse;
     let mut mesh = egui::Mesh::default();
-    let veil = |k: f32| Color32::from_rgba_unmultiplied(window.r(), window.g(), window.b(), ((k - lift).clamp(0.0, 1.0) * 255.0) as u8);
+    let veil = |k: f32| Color32::from_rgba_unmultiplied(window.r(), window.g(), window.b(), (k.clamp(0.0, 1.0) * 255.0) as u8);
     for (at, colour) in [
         (rect.left_top(), veil(top)),
         (rect.right_top(), veil(top)),

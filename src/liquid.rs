@@ -1,8 +1,9 @@
 //! The liquid glass background: ink swirling in dark water, drawn on the
 //! graphics card behind the whole window. Its colours come from the
-//! playing song's cover, it drifts while music plays, and it swells on the
-//! beat. It holds still while nothing plays, so an idle window costs
-//! nothing.
+//! playing song's cover. The music stirs it: louder music makes it flow
+//! faster, a kick drum gives it a push that eases off like a stirred
+//! liquid, and when the music stops it coasts to a standstill. It never
+//! brightens or flashes; it only moves. Standing still, it costs nothing.
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -23,8 +24,12 @@ const FADE_SECONDS: f32 = 2.0;
 
 pub struct Liquid {
     ink: [[f32; 3]; 4],
-    /// The ink's own clock, which only runs while music plays.
+    /// The ink's own clock: how far it has flowed. It runs at `speed`.
     time: f32,
+    /// How fast the ink flows now, eased towards what the music asks for.
+    speed: f32,
+    /// The push from recent kicks, fading like a stirred liquid settling.
+    momentum: f32,
     last: Instant,
     program: Arc<Mutex<Option<Program>>>,
 }
@@ -35,6 +40,8 @@ impl Default for Liquid {
             ink: DEFAULT_INK,
             // A good-looking moment to start from.
             time: 37.0,
+            speed: 0.0,
+            momentum: 0.0,
             last: Instant::now(),
             program: Arc::new(Mutex::new(None)),
         }
@@ -42,15 +49,29 @@ impl Default for Liquid {
 }
 
 impl Liquid {
-    /// Moves the ink on: towards the cover's colours, and along in time
-    /// while `moving`.
-    pub fn step(&mut self, palette: Option<&[[u8; 3]]>, moving: bool, pulse: f32) {
+    /// Moves the ink on: towards the cover's colours, and along with the
+    /// music while `moving`. `energy` is how loud the bass is, 0 to 1;
+    /// `kick` is the beat, near 1 on a kick drum.
+    pub fn step(&mut self, palette: Option<&[[u8; 3]]>, moving: bool, energy: f32, kick: f32) {
         let now = Instant::now();
         let dt = now.duration_since(self.last).as_secs_f32().min(0.1);
         self.last = now;
-        if moving {
-            self.time += dt * (1.0 + 1.5 * pulse);
+        // A kick pushes the ink; the push fades over about a second.
+        self.momentum *= (-dt / 0.9).exp();
+        let target = if moving {
+            self.momentum = self.momentum.max(kick.clamp(0.0, 1.0));
+            0.35 + 2.0 * energy.clamp(0.0, 1.0) + 1.3 * self.momentum
+        } else {
+            0.0
+        };
+        // Fluid has weight: its speed eases towards the target rather
+        // than jumping, faster to speed up than to settle.
+        let ease = if target > self.speed { 2.5 } else { 0.8 };
+        self.speed += (target - self.speed) * (1.0 - (-dt * ease).exp());
+        if self.speed < 0.002 && !moving {
+            self.speed = 0.0;
         }
+        self.time += dt * self.speed;
         let goal = palette.and_then(ink_from).unwrap_or(DEFAULT_INK);
         let k = 1.0 - (-dt * 3.0 / FADE_SECONDS).exp();
         for (colour, goal) in self.ink.iter_mut().zip(goal) {
@@ -62,6 +83,9 @@ impl Liquid {
 
     /// Whether the colours are still on their way to a new song's.
     pub fn settled(&self, palette: Option<&[[u8; 3]]>) -> bool {
+        if self.speed > 0.0 {
+            return false;
+        }
         let goal = palette.and_then(ink_from).unwrap_or(DEFAULT_INK);
         self.ink
             .iter()
@@ -72,13 +96,13 @@ impl Liquid {
 
     /// Paints the ink over `rect` on the graphics card. Where that is not
     /// possible (very old OpenGL) soft glows stand in for it.
-    pub fn paint(&self, painter: &egui::Painter, rect: Rect, pulse: f32, strength: f32) {
+    pub fn paint(&self, painter: &egui::Painter, rect: Rect, strength: f32) {
         let ink = self.ink;
         let time = self.time;
         let program = Arc::clone(&self.program);
         let failed = program.lock().ok().is_some_and(|program| matches!(&*program, Some(Program::Failed)));
         if failed {
-            fallback(painter, rect, ink, pulse, strength);
+            fallback(painter, rect, ink, time, strength);
             return;
         }
         let callback = eframe::egui_glow::CallbackFn::new(move |info, painter| {
@@ -91,7 +115,6 @@ impl Liquid {
                     paint(gl, *program, *vertices, Uniforms {
                         size: [viewport.width_px as f32, viewport.height_px as f32],
                         time,
-                        pulse,
                         strength,
                         ink,
                     });
@@ -159,12 +182,13 @@ fn rgb(h: f32, s: f32, v: f32) -> [f32; 3] {
 
 /// Where the graphics card cannot run the ink: a few soft glows in the
 /// ink's colours, drawn by egui.
-fn fallback(painter: &egui::Painter, rect: Rect, ink: [[f32; 3]; 4], pulse: f32, strength: f32) {
+fn fallback(painter: &egui::Painter, rect: Rect, ink: [[f32; 3]; 4], time: f32, strength: f32) {
     painter.rect_filled(rect, 0.0, Color32::from_rgb(5, 5, 9));
     let spots = [(0.30, 0.42, 0.34), (0.22, 0.70, 0.26), (0.62, 0.30, 0.20), (0.75, 0.75, 0.18)];
     for ((x, y, r), colour) in spots.into_iter().zip(ink) {
-        let centre = rect.lerp_inside(egui::vec2(x, y));
-        let radius = rect.height().max(rect.width() * 0.6) * r * (1.0 + 0.08 * pulse);
+        let wander = egui::vec2((time * 0.11 + x * 9.0).sin(), (time * 0.083 + y * 7.0).cos()) * 0.04;
+        let centre = rect.lerp_inside(egui::vec2(x, y) + wander);
+        let radius = rect.height().max(rect.width() * 0.6) * r;
         let [cr, cg, cb] = colour.map(|c| (c * 255.0) as u8);
         let steps = 24;
         for step in 0..steps {
@@ -190,7 +214,6 @@ enum Program {
 struct Uniforms {
     size: [f32; 2],
     time: f32,
-    pulse: f32,
     strength: f32,
     ink: [[f32; 3]; 4],
 }
@@ -214,7 +237,6 @@ in vec2 v_uv;
 out vec4 out_color;
 uniform vec2 u_size;
 uniform float u_time;
-uniform float u_pulse;
 uniform float u_strength;
 uniform vec3 u_ink0;
 uniform vec3 u_ink1;
@@ -255,18 +277,27 @@ vec3 puff(vec2 p, vec2 at, float radius, vec3 colour, float amount) {
 void main() {
     float aspect = u_size.x / u_size.y;
     vec2 p = (v_uv * u_size - 0.5 * u_size) / u_size.y;
-    float t = u_time * 0.035;
-    vec2 base = p * 1.3;
+    float t = u_time * 0.05;
+
+    // The plume drifts about the water, and a slow eddy turns it, both
+    // carried along by the flow, so the music moves it around.
+    vec2 centre = vec2(-0.12 * aspect, 0.05)
+        + vec2(sin(u_time * 0.11) * 0.10 + sin(u_time * 0.047) * 0.07, cos(u_time * 0.083) * 0.07);
+    vec2 rel = p - centre;
+    float eddy = (0.6 * sin(u_time * 0.06) + 0.3 * sin(u_time * 0.023)) * exp(-dot(rel, rel) * 1.4);
+    rel = mat2(cos(eddy), sin(eddy), -sin(eddy), cos(eddy)) * rel;
+    p = centre + rel;
+
+    vec2 base = p * 1.3 + vec2(0.0, -0.04 * u_time);
     vec2 q = vec2(fbm(base + vec2(0.0, t)), fbm(base + vec2(5.2, 1.3 - t)));
     vec2 r = vec2(fbm(base + 4.0 * q + vec2(1.7 + 0.15 * t, 9.2)),
                   fbm(base + 4.0 * q + vec2(8.3 - 0.126 * t, 2.8)));
-    float f = fbm(base + (4.5 + 0.6 * u_pulse) * r);
+    float f = fbm(base + 4.5 * r);
     // Finer curls along the edges, as ink marbles.
     f += 0.18 * (fbm(base * 3.1 + 7.0 * r) - 0.5);
 
     // The plume: a tall cloud left of centre, its edge broken up by the
     // ink itself.
-    vec2 centre = vec2(-0.12 * aspect, 0.05);
     float d = length((p - centre) * vec2(1.3, 0.66));
     float plume = 1.0 - smoothstep(0.12, 0.78, d + 0.55 * (q.x - 0.5) + 0.45 * (f - 0.5));
 
@@ -286,7 +317,7 @@ void main() {
     glow *= 0.6 + 0.8 * fbm(p * 3.0 + vec2(t, 0.0));
 
     vec3 water = vec3(0.020, 0.020, 0.035);
-    float amount = plume * u_strength * (0.72 + 0.3 * u_pulse);
+    float amount = plume * u_strength * 0.75;
     out_color = vec4(water + colour * amount + glow * u_strength, 1.0);
 }
 ";
@@ -342,7 +373,6 @@ unsafe fn paint(gl: &glow::Context, program: glow::Program, vertices: glow::Vert
         let at = |name: &str| gl.get_uniform_location(program, name);
         gl.uniform_2_f32(at("u_size").as_ref(), uniforms.size[0], uniforms.size[1]);
         gl.uniform_1_f32(at("u_time").as_ref(), uniforms.time);
-        gl.uniform_1_f32(at("u_pulse").as_ref(), uniforms.pulse);
         gl.uniform_1_f32(at("u_strength").as_ref(), uniforms.strength);
         for (index, colour) in uniforms.ink.iter().enumerate() {
             gl.uniform_3_f32(at(&format!("u_ink{index}")).as_ref(), colour[0], colour[1], colour[2]);
@@ -374,10 +404,32 @@ mod tests {
         let mut liquid = Liquid::default();
         let before = liquid.time;
         std::thread::sleep(std::time::Duration::from_millis(5));
-        liquid.step(None, false, 0.0);
+        liquid.step(None, false, 0.0, 0.0);
         assert_eq!(liquid.time, before);
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        liquid.step(None, true, 0.0);
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            liquid.step(None, true, 0.0, 0.0);
+        }
         assert!(liquid.time > before);
+    }
+
+    #[test]
+    fn loud_music_flows_faster_and_a_stop_coasts_to_rest() {
+        let run = |energy: f32| {
+            let mut liquid = Liquid::default();
+            for _ in 0..20 {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                liquid.step(None, true, energy, 0.0);
+            }
+            liquid
+        };
+        let quiet = run(0.0);
+        let mut loud = run(1.0);
+        assert!(loud.speed > quiet.speed * 2.0, "{} vs {}", loud.speed, quiet.speed);
+        // Stopping eases off rather than freezing at once.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let before = loud.speed;
+        loud.step(None, false, 0.0, 0.0);
+        assert!(loud.speed > 0.0 && loud.speed < before);
     }
 }

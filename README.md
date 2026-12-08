@@ -128,7 +128,7 @@ While the Discord app is open on the same computer, your profile shows **Listeni
 
 ## Liquid glass
 
-ViceTune's look: ink swirling in dark water behind the whole window, in the colours of the song that's playing, with the sidebar, the player bar, cards and windows as dark see-through glass with hairline edges and white pill buttons. The ink drifts while music plays, swells on the beat, and holds still when nothing plays. ViceTune settings → Look sets the background (Liquid, Cover or Plain), how strongly it shows, and turns liquid glass off. Choosing a theme in Settings also turns it off, so the theme shows; turn it back on in Settings → Appearance → Liquid glass.
+ViceTune's look: ink swirling in dark water behind the whole window, in the colours of the song that's playing, with the sidebar, the player bar, cards and windows as dark see-through glass with hairline edges and white pill buttons. The music stirs the ink: it flows faster when the music is louder, each kick drum gives it a push that eases off like a stirred liquid, and the cloud drifts and turns around the window. It never flashes or brightens, it only moves, and when the music stops it coasts to a standstill. ViceTune settings → Look sets the background (Liquid, Cover or Plain), how strongly it shows, and turns liquid glass off. Choosing a theme in Settings also turns it off, so the theme shows; turn it back on in Settings → Appearance → Liquid glass.
 
 ## It feels alive
 

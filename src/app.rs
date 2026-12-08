@@ -5968,8 +5968,8 @@ impl App {
         if self.settings.background == crate::settings::Backdrop::Liquid {
             let playing = now.as_ref().is_some_and(|now| now.playing);
             let moving = playing && self.settings.backdrop_motion && !crate::motion::reduced(ctx);
-            let pulse = if moving { self.vibe.pulse() } else { 0.0 };
-            self.liquid.step(palette.as_deref(), moving, pulse);
+            let (energy, kick) = if moving { (self.vibe.energy(), self.vibe.pulse()) } else { (0.0, 0.0) };
+            self.liquid.step(palette.as_deref(), moving, energy, kick);
             if !self.liquid.settled(palette.as_deref()) {
                 ctx.request_repaint_after(std::time::Duration::from_millis(33));
             }

@@ -73,6 +73,12 @@ impl Vibe {
         self.pulse = (self.pulse * (-dt * 7.0).exp()).max(hit);
     }
 
+    /// How loud the bass is lately, 0 to 1, slow and smooth: for things
+    /// that should follow the music without flickering.
+    pub fn energy(&self) -> f32 {
+        (self.average * 4.0 * self.strength).clamp(0.0, 1.0)
+    }
+
     /// The neon colour now.
     pub fn neon(&self) -> Color32 {
         let [r, g, b] = self.neon.map(|channel| (channel.clamp(0.0, 1.0) * 255.0) as u8);
