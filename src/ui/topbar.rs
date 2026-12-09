@@ -642,6 +642,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                             (Icon::Share, gettext(locale, "Share now playing").to_string(), Action::OpenShareCard),
                             (Icon::Trophy, gettext(locale, "Vice Wrapped").to_string(), Action::OpenWrapped),
                             (Icon::Headphones, gettext(locale, "Radio DJ").to_string(), Action::ShowRadioDj),
+                            (Icon::Users, gettext(locale, "Jam").to_string(), Action::ShowJam),
                             (Icon::Sparkles, gettext(locale, "Achievements").to_string(), Action::ShowAchievements),
                             (Icon::Settings, gettext(locale, "ViceTune settings").to_string(), Action::ShowViceSettings),
                         ]);

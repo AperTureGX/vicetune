@@ -126,6 +126,12 @@ ViceTune plays the music itself, so its equaliser changes the real sound. Beside
 
 While the Discord app is open on the same computer, your profile shows **Listening to ViceTune** with the song, artist, cover and time left. It clears when you pause. Turn it off under **Settings → Appearance → Discord status**.
 
+## Jams
+
+Listen together, like in Spotify. Open **Jam** from the car button (or *Start a Jam* under the devices list) and start one: ViceTune shows an invite link and a QR code. Friends scan the code with their phone or open the link, and it opens in their own Spotify app, on any phone or computer. Everyone can add songs to the queue, and the music plays on ViceTune. The window shows who's listening; the host can end the Jam, a guest can leave it.
+
+It is a real Spotify Jam, made through the same Spotify service the Spotify apps use, so it works both ways: paste a friend's invite link into the Jam window (or the search box, or open the link with ViceTune) to join a Jam started in Spotify, and a Jam you started in Spotify shows up when you open the window. Starting a Jam needs Spotify Premium; Spotify has no public API for Jams, so if Spotify changes theirs, this may stop working until ViceTune catches up.
+
 ## Liquid glass
 
 ViceTune's look: ink swirling in dark water behind the whole window, in the colours of the song that's playing, with the sidebar, the player bar, cards and windows as dark see-through glass with hairline edges and white pill buttons. The music stirs the ink: it flows faster when the music is louder, each kick drum gives it a push that eases off like a stirred liquid, and the cloud drifts and turns around the window. It never flashes or brightens, it only moves, and when the music stops it coasts to a standstill. ViceTune settings → Look sets the background (Liquid, Cover or Plain), how strongly it shows, and turns liquid glass off. Choosing a theme in Settings also turns it off, so the theme shows; turn it back on in Settings → Appearance → Liquid glass.

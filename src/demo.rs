@@ -5760,7 +5760,8 @@ mod tests {
             .unwrap()
             .rect();
         assert!(
-            popup.height() < 160.0,
+            // The list, the output picker and the Jam button.
+            popup.height() < 220.0,
             "a list with only this computer should shrink to fit: {popup:?}"
         );
         app.backend.shutdown();

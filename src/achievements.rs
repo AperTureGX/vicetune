@@ -23,6 +23,7 @@ pub const ALL: &[Achievement] = &[
     Achievement { id: "early_bird", name: "Early Bird", done: "Music before 6 in the morning.", hint: None },
     Achievement { id: "cruise_control", name: "Cruise Control", done: "Switched on the car radio.", hint: Some("There's a car radio somewhere in here.") },
     Achievement { id: "dj_booth", name: "DJ Booth", done: "Chose a DJ transition between two songs.", hint: Some("Mix two songs your way.") },
+    Achievement { id: "jam_session", name: "Jam Session", done: "Started or joined a Spotify Jam.", hint: Some("Music's better together.") },
     Achievement { id: "show_off", name: "Show-Off", done: "Made a share card.", hint: Some("Let people see what you're playing.") },
     Achievement { id: "year_in_neon", name: "Year in Neon", done: "Watched your Vice Wrapped.", hint: Some("Your listening, wrapped.") },
     Achievement { id: "marathon", name: "Marathon", done: "Played 60 songs in one day.", hint: Some("Keep it going all day.") },

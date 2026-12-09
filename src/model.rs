@@ -1448,6 +1448,14 @@ pub enum Action {
     ShowAchievements,
     /// Opens the ViceTune settings window.
     ShowViceSettings,
+    /// Opens the Jam window.
+    ShowJam,
+    /// Starts a Spotify Jam playing here.
+    StartJam,
+    /// Joins the Jam behind an invite token.
+    JoinJam(String),
+    /// Leaves the Jam, or ends it for everyone when this account started it.
+    LeaveJam,
     /// Turns the endless queue on or off.
     SetEndless(bool),
     /// The pointer or a key on a view of a Windows Media Player skin.

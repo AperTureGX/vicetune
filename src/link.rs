@@ -67,6 +67,10 @@ pub fn liked_songs_uri(user_id: &str) -> String {
 /// without a locale segment (`/intl-de/`), a query string, or the old
 /// `/user/NAME/playlist/ID` shape.
 pub fn parse(text: &str) -> Option<String> {
+    // A Jam invite: `spotify:socialsession:TOKEN`, which joins the Jam.
+    if let Some(token) = crate::jam::token_from_link(text) {
+        return Some(format!("spotify:socialsession:{token}"));
+    }
     if let Some(query) = search_query(text) {
         return Some(format!(
             "spotify:search:{}",

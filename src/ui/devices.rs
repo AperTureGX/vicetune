@@ -496,7 +496,8 @@ pub fn popup(app: &mut App, ctx: &egui::Context) {
                     active_id.as_deref(),
                 );
 
-                let max_height = (position.y - ctx.content_rect().top() - 62.0).clamp(52.0, 416.0);
+                // Room is kept for the header and the Jam button below the list.
+                let max_height = (position.y - ctx.content_rect().top() - 108.0).clamp(52.0, 416.0);
                 crate::autoscroll::show(
                     ui,
                     egui::ScrollArea::vertical()
@@ -618,6 +619,19 @@ pub fn popup(app: &mut App, ctx: &egui::Context) {
                 );
                 if app.local_ready && !hide_builtin {
                     output_picker(app, ui);
+                }
+                // Jams, where the Spotify apps offer them: under the devices.
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(2.0);
+                let label = match &app.jam {
+                    Some(jam) => gettext(locale, "In a Jam with {count}")
+                        .replace("{count}", &jam.members.len().to_string()),
+                    None => gettext(locale, "Start a Jam").into_owned(),
+                };
+                if theme::soft_button(ui, &palette, Some(Icon::Users), &label, app.jam.is_some()).clicked() {
+                    app.show_devices = false;
+                    app.actions.push(Action::ShowJam);
                 }
             });
         });

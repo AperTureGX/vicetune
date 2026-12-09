@@ -15,6 +15,7 @@ pub mod library;
 pub mod login;
 pub mod extras;
 pub mod vice_settings;
+pub mod jam;
 mod lyrics;
 pub mod new_releases;
 pub mod player_bar;
@@ -98,6 +99,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     extras::radio_dj_window(app, ctx);
     extras::achievements(app, ctx);
     vice_settings::window(app, ctx);
+    jam::window(app, ctx);
     extras::handle_capture(app, ctx);
     if app.extra_view.is_some() {
         extras::show(app, ui);

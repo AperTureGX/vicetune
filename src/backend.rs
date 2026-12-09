@@ -958,6 +958,9 @@ pub enum Command {
         saved: bool,
         generation: u64,
     },
+    /// Start, join, check, leave or end a Spotify Jam, playing on this
+    /// player. Answers as `Event::Jam`.
+    Jam(crate::jam::Request),
     /// Remove exactly these rows of a playlist through the streaming
     /// session, leaving the song's other copies (#937). Answers as
     /// `ApiResponse::PlaylistItemsChanged`.
@@ -1180,6 +1183,11 @@ pub enum Event {
         saved: bool,
         generation: u64,
         result: Result<(), String>,
+    },
+    /// The Jam after a `Command::Jam`: `None` when not in one.
+    Jam {
+        request: crate::jam::Request,
+        result: Result<Option<crate::jam::Jam>, String>,
     },
     /// Whether Spotify's internal metadata positively identifies an album as an EP.
     AlbumType {
@@ -2965,6 +2973,7 @@ impl Worker {
                 Command::RemovePlaylistRows { playlist_id, rows } => {
                     self.remove_playlist_rows(playlist_id, rows)
                 }
+                Command::Jam(request) => self.jam(request),
                 Command::PrereleaseSaved {
                     session_generation,
                     uri,
@@ -4773,6 +4782,42 @@ impl Worker {
                 },
             };
             let _ = events.send(answer(playlist_id, result));
+            waker.wake();
+        });
+    }
+
+    fn jam(&self, request: crate::jam::Request) {
+        let Some(engine) = self.engine.clone().filter(|_| self.signed_in) else {
+            self.emit(Event::Jam {
+                request,
+                result: Err("Jams need ViceTune connected to Spotify. Try again in a moment.".into()),
+            });
+            return;
+        };
+        let http = match crate::http::build_collection_client(&self.engine_config.proxy) {
+            Ok(http) => http,
+            Err(error) => {
+                self.emit(Event::Jam { request, result: Err(error) });
+                return;
+            }
+        };
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        let mut cancelled = self.session.subscribe();
+        tokio::spawn(async move {
+            let device = engine.device_id().to_string();
+            let result = tokio::select! {
+                biased;
+                _ = cancelled.changed() => return,
+                result = tokio::time::timeout(
+                    RADIO_TIMEOUT,
+                    crate::jam::request(engine.session(), &http, &device, &request),
+                ) => match result {
+                    Ok(result) => result.map_err(|error| format!("{error:#}")),
+                    Err(_) => Err("Spotify took too long to answer. Try again.".into()),
+                },
+            };
+            let _ = events.send(Event::Jam { request, result });
             waker.wake();
         });
     }

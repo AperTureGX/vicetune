@@ -21,6 +21,7 @@ pub mod tempo;
 pub mod dj;
 pub mod vibe;
 pub mod liquid;
+pub mod jam;
 pub mod achievements;
 pub mod weather;
 pub mod device_history;

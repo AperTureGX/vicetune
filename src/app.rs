@@ -553,6 +553,14 @@ pub struct App {
     pub achievement_shown: Option<(&'static str, Instant)>,
     pub show_achievements: bool,
     pub show_vice_settings: bool,
+    /// The Spotify Jam this account is in, what is being asked about it,
+    /// what went wrong, the window, and the invite typed into it.
+    pub jam: Option<crate::jam::Jam>,
+    pub jam_busy: bool,
+    pub jam_error: Option<String>,
+    pub show_jam: bool,
+    pub jam_input: String,
+    jam_checked: Option<Instant>,
     /// The town being typed in the Radio DJ window.
     pub weather_input: String,
     /// The endless queue: the song it last looked at, the one it has
@@ -1342,6 +1350,12 @@ impl App {
             achievement_shown: None,
             show_achievements: false,
             show_vice_settings: false,
+            jam: None,
+            jam_busy: false,
+            jam_error: None,
+            show_jam: false,
+            jam_input: String::new(),
+            jam_checked: None,
             weather_input: String::new(),
             endless_checked: None,
             endless_fed: None,
@@ -3372,6 +3386,7 @@ impl App {
                     generation,
                     result,
                 } => self.receive_prerelease(&uri, generation, result.map(|data| *data)),
+                Event::Jam { request, result } => self.receive_jam(request, result),
                 Event::PrereleaseSaved {
                     uri,
                     saved,
@@ -5980,6 +5995,7 @@ impl App {
             .step(palette.as_deref(), &samples, librespot_playback::SAMPLE_RATE as f32);
         self.update_achievements(now.as_ref().is_some_and(|now| now.playing));
         self.update_endless(now.as_ref());
+        self.update_jam();
         if sounding && !crate::motion::reduced(ctx) {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
@@ -6013,6 +6029,100 @@ impl App {
         self.load_generation = self.load_generation.wrapping_add(1);
         self.endless_generation = Some(self.load_generation);
         self.backend.send(Command::Radio { seed: now.uri.clone(), generation: self.load_generation });
+    }
+
+    fn send_jam(&mut self, request: crate::jam::Request) {
+        // The demo answers for Spotify, for screenshots.
+        #[cfg(feature = "demo")]
+        if std::env::var_os("VICETUNE_DEMO_JAM").is_some() {
+            let member = |username: &str, name: &str, host: bool| crate::jam::Member {
+                username: username.into(),
+                name: name.into(),
+                image: None,
+                host,
+            };
+            let jam = match &request {
+                crate::jam::Request::Leave(_) | crate::jam::Request::End(_) => None,
+                _ => Some(crate::jam::Jam {
+                    id: "demo".into(),
+                    token: "DemoJamInvite42".into(),
+                    host: true,
+                    members: vec![
+                        member("aperturegx", "AperTureGX", true),
+                        member("mia", "Mia", false),
+                        member("jonas", "Jonas", false),
+                    ],
+                }),
+            };
+            self.jam_checked = Some(Instant::now());
+            self.receive_jam(request, Ok(jam));
+            return;
+        }
+        self.jam_busy = true;
+        self.jam_checked = Some(Instant::now());
+        self.backend.send(Command::Jam(request));
+    }
+
+    /// Spotify's answer about the Jam.
+    fn receive_jam(&mut self, request: crate::jam::Request, result: Result<Option<crate::jam::Jam>, String>) {
+        use crate::jam::Request;
+        self.jam_busy = false;
+        match result {
+            Err(error) => {
+                // A failed check of the member list leaves the Jam as it was.
+                if !matches!(request, Request::Refresh(_) | Request::Current) {
+                    self.toast_error(error.clone());
+                }
+                self.jam_error = Some(error);
+            }
+            Ok(jam) => {
+                self.jam_error = None;
+                let had = self.jam.take();
+                match (&request, &jam) {
+                    (Request::Start, Some(_)) => {
+                        self.toast("Your Jam has started. Share the link or QR code so friends can join.");
+                        self.achieve("jam_session");
+                    }
+                    (Request::Join(_), Some(jam)) => {
+                        let host = jam.host_name().unwrap_or("your friend").to_owned();
+                        self.toast(format!("You joined {host}'s Jam."));
+                        self.achieve("jam_session");
+                    }
+                    (Request::Join(_), None) => self.toast_error("That Jam has ended."),
+                    (Request::End(_), _) => self.toast("The Jam has ended."),
+                    (Request::Leave(_), _) => self.toast("You left the Jam."),
+                    (Request::Refresh(_), None) if had.is_some() => self.toast("The Jam has ended."),
+                    _ => {}
+                }
+                // A check of the members keeps what was known when Spotify
+                // leaves out who is hosting.
+                self.jam = match (jam, had) {
+                    (Some(mut jam), Some(had)) if matches!(request, Request::Refresh(_)) => {
+                        if jam.id.is_empty() {
+                            jam.id = had.id;
+                        }
+                        if jam.token.is_empty() {
+                            jam.token = had.token;
+                        }
+                        jam.host |= had.host;
+                        Some(jam)
+                    }
+                    (jam, _) => jam,
+                };
+            }
+        }
+    }
+
+    /// While in a Jam, who is in it, every so often.
+    fn update_jam(&mut self) {
+        let Some(token) = self.jam.as_ref().map(|jam| jam.token.clone()) else {
+            return;
+        };
+        let every = if self.show_jam { Duration::from_secs(5) } else { Duration::from_secs(30) };
+        if self.jam_busy || self.jam_checked.is_some_and(|at| at.elapsed() < every) || token.is_empty() {
+            return;
+        }
+        self.send_jam(crate::jam::Request::Refresh(token));
     }
 
     /// Unlocks an achievement, with its popup, the first time it is earned.
@@ -10836,6 +10946,12 @@ impl App {
             self.open(page);
             return;
         }
+        // A Jam invite joins the Jam.
+        if let Some(token) = uri.strip_prefix("spotify:socialsession:") {
+            self.pending_link = None;
+            self.actions.push(Action::JoinJam(token.to_owned()));
+            return;
+        }
         let id = util::uri_id(&uri).unwrap_or_default().to_string();
         match util::uri_kind(&uri) {
             Some("prerelease") => {
@@ -14491,6 +14607,38 @@ impl App {
                 self.extra_view = Some(crate::ui::extras::ExtraView::Wrapped(recap, Instant::now()));
             }
             Action::ShowAchievements => self.show_achievements = true,
+            Action::ShowJam => {
+                self.show_jam = true;
+                self.jam_error = None;
+                // What Spotify says now: a Jam started in another Spotify
+                // app shows up too.
+                if !self.jam_busy {
+                    let request = match &self.jam {
+                        Some(jam) => crate::jam::Request::Refresh(jam.token.clone()),
+                        None => crate::jam::Request::Current,
+                    };
+                    self.send_jam(request);
+                }
+            }
+            Action::StartJam => {
+                self.jam_error = None;
+                self.send_jam(crate::jam::Request::Start);
+            }
+            Action::JoinJam(token) => {
+                self.show_jam = true;
+                self.jam_error = None;
+                self.send_jam(crate::jam::Request::Join(token));
+            }
+            Action::LeaveJam => {
+                if let Some(jam) = &self.jam {
+                    let request = if jam.host {
+                        crate::jam::Request::End(jam.id.clone())
+                    } else {
+                        crate::jam::Request::Leave(jam.id.clone())
+                    };
+                    self.send_jam(request);
+                }
+            }
             Action::ShowViceSettings => {
                 self.show_vice_settings = true;
                 self.weather_input = self.settings.weather_city.clone();
