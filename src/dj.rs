@@ -774,11 +774,22 @@ fn write_line(
     next: &Song,
     notes: &[String],
 ) -> Result<String, String> {
+    let text = ask_claude(api_key, &system_prompt(voice), &user_prompt(hour, previous, next, notes), 150)?;
+    let cleaned = clean_line(&text);
+    if cleaned.is_empty() {
+        return Err("Claude's line came back empty.".into());
+    }
+    Ok(cleaned)
+}
+
+/// Asks Claude, and returns its answer's text. Blocks: call it off the
+/// interface's thread.
+pub fn ask_claude(api_key: &str, system: &str, prompt: &str, max_tokens: u32) -> Result<String, String> {
     let body = serde_json::json!({
         "model": CLAUDE_MODEL,
-        "max_tokens": 150,
-        "system": system_prompt(voice),
-        "messages": [{ "role": "user", "content": user_prompt(hour, previous, next, notes) }],
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": [{ "role": "user", "content": prompt }],
     });
     let response = http()
         .post("https://api.anthropic.com/v1/messages")
@@ -803,11 +814,30 @@ fn write_line(
         .filter_map(|block| block["text"].as_str())
         .collect::<Vec<_>>()
         .join(" ");
-    let cleaned = clean_line(&text);
-    if cleaned.is_empty() {
-        return Err("Claude's line came back empty.".into());
+    if text.trim().is_empty() {
+        return Err("Claude's answer came back empty.".into());
     }
-    Ok(cleaned)
+    Ok(text.trim().to_owned())
+}
+
+/// Has a station's DJ read `text` aloud, ducking the music, once the voice
+/// engine is installed. Returns whether it could start.
+pub fn say(cache: &Path, voice: &StationVoice, text: &str) -> bool {
+    if engine_status(cache) != EngineStatus::Ready {
+        return false;
+    }
+    let text: String = text.chars().filter(|c| !matches!(c, '*' | '#' | '_' | '`')).collect();
+    let (dir, voice) = (engine_dir(cache), voice.clone());
+    std::thread::Builder::new()
+        .name("vicetune-dj-say".into())
+        .spawn(move || match speak(&dir, &voice, &text) {
+            Ok((samples, rate)) => {
+                play_voice(&samples, rate, None);
+                with(|shared| shared.last_spoken = Some((voice.dj.clone(), text)));
+            }
+            Err(error) => log::info!("DJ couldn't say it: {error}"),
+        })
+        .is_ok()
 }
 
 /// Keeps only what should be spoken: no quotes, asterisks or stage

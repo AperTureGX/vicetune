@@ -208,6 +208,19 @@ impl Memory {
         self.tempos.get(uri).copied().filter(|bpm| *bpm > 0.0)
     }
 
+    /// All the tempos, for a backup.
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::to_value(&self.tempos).unwrap_or_default()
+    }
+
+    /// Adds the tempos from a backup to those known, and saves them.
+    pub fn merge_json(&mut self, value: &serde_json::Value) {
+        let Ok(tempos) = serde_json::from_value::<std::collections::HashMap<String, f32>>(value.clone()) else {
+            return;
+        };
+        self.collect(tempos.into_iter().collect());
+    }
+
     /// Keeps tempos just heard, and writes them to the cache.
     pub fn collect(&mut self, heard: Vec<(String, f32)>) {
         if heard.is_empty() {

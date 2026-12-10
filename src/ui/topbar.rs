@@ -643,6 +643,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                             (Icon::Trophy, gettext(locale, "Vice Wrapped").to_string(), Action::OpenWrapped),
                             (Icon::Headphones, gettext(locale, "Radio DJ").to_string(), Action::ShowRadioDj),
                             (Icon::Users, gettext(locale, "Jam").to_string(), Action::ShowJam),
+                            (
+                                Icon::Info,
+                                super::keys::platform_shortcut(
+                                    &gettext(locale, "This song (Ctrl+I)"),
+                                    &gettext(locale, "This song (Cmd+I)"),
+                                )
+                                .to_owned(),
+                                Action::ShowSongInfo,
+                            ),
+                            (Icon::ListMusic, gettext(locale, "Smart playlists").to_string(), Action::ShowSmartPlaylists),
+                            (Icon::Sparkles, gettext(locale, "Desktop bubble").to_string(), Action::SetBubble(true)),
                             (Icon::Sparkles, gettext(locale, "Achievements").to_string(), Action::ShowAchievements),
                             (Icon::Settings, gettext(locale, "ViceTune settings").to_string(), Action::ShowViceSettings),
                         ]);

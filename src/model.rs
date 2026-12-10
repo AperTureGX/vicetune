@@ -1456,6 +1456,31 @@ pub enum Action {
     JoinJam(String),
     /// Leaves the Jam, or ends it for everyone when this account started it.
     LeaveJam,
+    /// Opens "This song": why it's playing, and its story.
+    ShowSongInfo,
+    /// Asks Claude for the playing song's story.
+    AskSongStory,
+    /// Has a station DJ read out the song's story.
+    SaySongStory,
+    /// Plays Rediscover: liked songs from over a year ago not heard lately.
+    PlayRediscover,
+    /// Plays a smart playlist, by its place in the list.
+    PlaySmartPlaylist(usize),
+    /// Saves a smart playlist's songs as a Spotify playlist.
+    SaveSmartPlaylist(usize),
+    /// Opens the smart playlists window.
+    ShowSmartPlaylists,
+    /// Looks for songs in a playlist more than once.
+    FindDuplicates(String),
+    /// Removes the extra copies found, by row.
+    RemoveDuplicates { playlist_id: String, rows: Vec<(usize, String)> },
+    /// Opens the welcome tour, or closes it for good.
+    ShowWelcome(bool),
+    /// Opens or closes the floating now-playing bubble.
+    SetBubble(bool),
+    /// Saves a backup of the ViceTune settings to a file, or restores one.
+    BackupSettings,
+    RestoreSettings,
     /// Turns the endless queue on or off.
     SetEndless(bool),
     /// The pointer or a key on a view of a Windows Media Player skin.

@@ -16,6 +16,9 @@ pub mod login;
 pub mod extras;
 pub mod vice_settings;
 pub mod jam;
+pub mod discover;
+pub mod welcome;
+pub mod bubble;
 mod lyrics;
 pub mod new_releases;
 pub mod player_bar;
@@ -100,6 +103,15 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     extras::achievements(app, ctx);
     vice_settings::window(app, ctx);
     jam::window(app, ctx);
+    discover::windows(app, ctx);
+    // The tour, once, after the first sign-in.
+    if !app.settings.welcome_seen && !app.show_welcome && app.is_connected() && !app.welcome_offered {
+        app.welcome_offered = true;
+        app.show_welcome = true;
+    }
+    welcome::window(app, ctx);
+    bubble::show(app, ctx);
+    focus_ring(app, ctx);
     extras::handle_capture(app, ctx);
     if app.extra_view.is_some() {
         extras::show(app, ui);
@@ -421,6 +433,33 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
 /// The playing song's cover, softened and darkened, filling the page behind
 /// everything. It drifts slowly, swells on each beat, and crossfades when
 /// the song changes.
+/// A ring around whatever has the keyboard's focus, once the keyboard is
+/// how you're getting around: every button, tile and field shows it, the
+/// custom-drawn ones too.
+fn focus_ring(app: &mut App, ctx: &egui::Context) {
+    let (tabbed, pointed) = ctx.input(|input| {
+        let tabbed = input.events.iter().any(|event| {
+            matches!(event, egui::Event::Key { key: egui::Key::Tab | egui::Key::ArrowDown | egui::Key::ArrowUp, pressed: true, .. })
+        });
+        (tabbed, input.pointer.any_pressed())
+    });
+    if tabbed {
+        app.keyboard_nav = true;
+    } else if pointed {
+        app.keyboard_nav = false;
+    }
+    if !app.keyboard_nav {
+        return;
+    }
+    let Some(focused) = ctx.memory(|memory| memory.focused()) else { return };
+    let Some(response) = ctx.read_response(focused) else { return };
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::new("vicetune-focus-ring")));
+    let colour = if app.palette.glass { Color32::from_rgb(120, 200, 255) } else { app.palette.accent };
+    let rect = response.interact_rect.expand(3.0);
+    painter.rect_stroke(rect, 8.0, egui::Stroke::new(2.5, colour), egui::StrokeKind::Outside);
+    painter.rect_stroke(rect.expand(2.5), 10.0, egui::Stroke::new(1.0, Color32::BLACK.gamma_multiply(0.6)), egui::StrokeKind::Outside);
+}
+
 /// What fills the window behind everything: the liquid ink, the softened
 /// cover, or the plain colour.
 fn backdrop(app: &mut App, ui: &egui::Ui) {
@@ -430,8 +469,10 @@ fn backdrop(app: &mut App, ui: &egui::Ui) {
     let strength = app.settings.backdrop_strength.clamp(0.25, 2.0);
     match app.settings.background {
         crate::settings::Backdrop::Liquid => {
+            // High contrast keeps the ink faint behind solid panels.
+            let strength = if app.settings.high_contrast { strength * 0.4 } else { strength };
             app.liquid.paint(ui.painter(), rect, strength);
-            if playing && !reduced {
+            if playing && !reduced && !app.saving_power() {
                 ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
             }
         }
@@ -441,6 +482,20 @@ fn backdrop(app: &mut App, ui: &egui::Ui) {
         }
         crate::settings::Backdrop::Plain => {
             ui.painter().rect_filled(rect, 0.0, app.palette.window);
+        }
+    }
+    // The season's dressing over the background: snow, fireworks, embers.
+    if app.settings.seasonal
+        && app.settings.background != crate::settings::Backdrop::Plain
+        && let Some(season) = crate::season::Season::now()
+    {
+        let still = crate::motion::reduced(ui.ctx()) || app.saving_power();
+        let time = if still { 0.0 } else { ui.input(|input| input.time) as f32 };
+        let local = jiff::Zoned::now();
+        let minutes = local.hour() as f32 * 60.0 + local.minute() as f32;
+        let to_midnight = if minutes > 720.0 { 1440.0 - minutes } else { -minutes };
+        if crate::season::overlay(ui.painter(), rect, season, time, to_midnight) && !still {
+            ui.ctx().request_repaint_after(std::time::Duration::from_millis(40));
         }
     }
 }

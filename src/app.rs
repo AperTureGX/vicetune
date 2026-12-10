@@ -228,6 +228,13 @@ struct PlaylistDetailChanges {
     kept_description: bool,
 }
 
+/// A job that needs all the Liked Songs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LikedJob {
+    Rediscover,
+    Smart { index: usize, save: bool },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TrackConfirmation {
     Local,
@@ -560,6 +567,27 @@ pub struct App {
     pub jam_error: Option<String>,
     pub show_jam: bool,
     pub jam_input: String,
+    /// "This song": shown, what it says, and Claude's story on its way.
+    pub show_song_info: bool,
+    pub song_story: Option<(String, Result<String, String>)>,
+    song_story_pending: Option<(String, std::sync::mpsc::Receiver<Result<String, String>>)>,
+    /// A job that needs all the Liked Songs loaded first.
+    liked_job: Option<LikedJob>,
+    /// A playlist waiting to be checked for duplicates once all loaded.
+    duplicates_for: Option<String>,
+    pub show_smart: bool,
+    /// Duplicates found in a playlist, for the dialog that removes them.
+    pub duplicates: Option<(String, Vec<crate::smart::Duplicate>)>,
+    pub show_welcome: bool,
+    /// The mood dial's ordering of Endless songs, on its way from Claude.
+    mood_pending: Option<(Vec<(String, String)>, std::sync::mpsc::Receiver<Option<Vec<usize>>>)>,
+    /// The sound effects' memory: the song crackle was last played under,
+    /// and when its next stretch is due.
+    crackle_due: Option<(String, Instant)>,
+    /// Whether the last way around was the keyboard, for focus rings.
+    pub keyboard_nav: bool,
+    /// Whether the tour has been offered this run.
+    pub welcome_offered: bool,
     jam_checked: Option<Instant>,
     /// The town being typed in the Radio DJ window.
     pub weather_input: String,
@@ -1355,6 +1383,18 @@ impl App {
             jam_error: None,
             show_jam: false,
             jam_input: String::new(),
+            show_song_info: false,
+            song_story: None,
+            song_story_pending: None,
+            liked_job: None,
+            duplicates_for: None,
+            show_smart: false,
+            duplicates: None,
+            show_welcome: false,
+            mood_pending: None,
+            crackle_due: None,
+            keyboard_nav: false,
+            welcome_offered: false,
             jam_checked: None,
             weather_input: String::new(),
             endless_checked: None,
@@ -3353,7 +3393,7 @@ impl App {
                     self.endless_generation = None;
                     match result {
                         Ok(songs) => {
-                            // Ten songs not heard in the last while.
+                            // Songs not heard in the last while.
                             let recent: std::collections::HashSet<&str> = self
                                 .plays
                                 .plays()
@@ -3363,15 +3403,16 @@ impl App {
                                 .map(|play| play.track.uri.as_str())
                                 .collect();
                             let playing = self.now_playing().map(|now| now.uri).unwrap_or_default();
-                            let songs: Vec<(String, String)> = songs
+                            let songs: Vec<(String, String, String)> = songs
                                 .iter()
                                 .filter(|track| track.uri != playing && !recent.contains(track.uri.as_str()))
-                                .take(usize::from(self.settings.endless_count.clamp(1, 50)))
-                                .map(|track| (track.uri.clone(), track.name.clone()))
+                                .take(40)
+                                .map(|track| {
+                                    let artist = track.artists.first().map(|artist| artist.name.clone()).unwrap_or_default();
+                                    (track.uri.clone(), track.name.clone(), artist)
+                                })
                                 .collect();
-                            if !songs.is_empty() {
-                                self.actions.push(Action::QueueMany { songs });
-                            }
+                            self.endless_found(songs);
                         }
                         Err(error) => log::info!("endless queue: no radio: {error}"),
                     }
@@ -5979,14 +6020,24 @@ impl App {
             .now_playing_palette()
             .filter(|_| self.settings.neon_from_cover)
             .map(<[[u8; 3]]>::to_vec);
-        self.vibe.strength = self.settings.beat_strength.clamp(0.0, 2.0);
+        let saving = self.saving_power();
+        // Calm, the system's reduced motion, and saving power all still the pulse.
+        self.vibe.strength = if self.settings.calm || crate::motion::reduced(ctx) || saving {
+            0.0
+        } else {
+            self.settings.beat_strength.clamp(0.0, 2.0)
+        };
         if self.settings.background == crate::settings::Backdrop::Liquid {
             let playing = now.as_ref().is_some_and(|now| now.playing);
-            let moving = playing && self.settings.backdrop_motion && !crate::motion::reduced(ctx);
+            let moving = playing && self.settings.backdrop_motion && !crate::motion::reduced(ctx) && !saving;
             let (energy, kick) = if moving { (self.vibe.energy(), self.vibe.pulse()) } else { (0.0, 0.0) };
-            self.liquid.step(palette.as_deref(), moving, energy, kick);
-            if !self.liquid.settled(palette.as_deref()) {
+            let goal = self.ink_goal(palette.as_deref());
+            self.liquid.step(goal, moving, energy, kick);
+            if !self.liquid.settled(goal) && !saving {
                 ctx.request_repaint_after(std::time::Duration::from_millis(33));
+            } else if !self.liquid.settled(goal) {
+                // Saving power, the colours still change, in a few steps.
+                ctx.request_repaint_after(std::time::Duration::from_millis(250));
             }
         }
         self.weather
@@ -5996,9 +6047,397 @@ impl App {
         self.update_achievements(now.as_ref().is_some_and(|now| now.playing));
         self.update_endless(now.as_ref());
         self.update_jam();
-        if sounding && !crate::motion::reduced(ctx) {
+        self.update_sfx(now.as_ref());
+        self.update_discovery();
+        if sounding && !crate::motion::reduced(ctx) && !saving {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
+    }
+
+    /// Plays the crackle under old songs, in stretches, while they play.
+    fn update_sfx(&mut self, now: Option<&NowPlaying>) {
+        let Some(now) = now.filter(|now| self.settings.sfx_crackle && now.playing && now.local) else {
+            self.crackle_due = None;
+            return;
+        };
+        let old = self.song_details(&now.uri).and_then(|track| track.album.as_ref()).and_then(|album| album.release_date.as_deref()).is_some_and(crate::sfx::from_vinyl_days);
+        if !old {
+            return;
+        }
+        let due = match &self.crackle_due {
+            Some((uri, at)) => uri != &now.uri || Instant::now() >= *at,
+            None => true,
+        };
+        if due {
+            crate::sfx::play_crackle(8.0);
+            self.crackle_due = Some((now.uri.clone(), Instant::now() + Duration::from_millis(7_900)));
+        }
+    }
+
+    /// A song's details (album, release date), asked for when not known.
+    pub fn song_details(&mut self, uri: &str) -> Option<&crate::api::models::Track> {
+        let id = uri.strip_prefix("spotify:track:")?.to_owned();
+        if !self.track_cache.contains_key(&id) {
+            if self.track_requests.insert(id.clone()) {
+                self.backend.api(ApiRequest::Track { id: id.clone() });
+            }
+            return None;
+        }
+        self.track_cache.get(&id)
+    }
+
+    /// Jobs waiting on the Liked Songs, Claude's story, and the mood dial.
+    fn update_discovery(&mut self) {
+        if let Some((uri, pending)) = &self.song_story_pending
+            && let Ok(result) = pending.try_recv()
+        {
+            self.song_story = Some((uri.clone(), result));
+            self.song_story_pending = None;
+        }
+        if let Some((songs, pending)) = &self.mood_pending
+            && let Ok(order) = pending.try_recv()
+        {
+            let songs = songs.clone();
+            self.mood_pending = None;
+            self.queue_by_mood(songs, order);
+        }
+        if let Some(id) = self.duplicates_for.clone() {
+            let state = self
+                .playlist_pages
+                .get(&id)
+                .map(|page| (page.items.loaded_once && page.items.next_offset.is_none(), page.items.loading));
+            match state {
+                Some((true, _)) => {
+                    self.duplicates_for = None;
+                    let rows: Vec<(String, String, String)> = self.playlist_pages[&id]
+                        .items
+                        .items
+                        .iter()
+                        .map(|row| match row.playable() {
+                            Some(crate::api::models::PlayableItem::Track(track)) => (
+                                track.uri.clone(),
+                                track.name.clone(),
+                                track.artists.first().map(|artist| artist.name.clone()).unwrap_or_default(),
+                            ),
+                            Some(item) => (item.uri().to_owned(), String::new(), String::new()),
+                            None => Default::default(),
+                        })
+                        .collect();
+                    let found = crate::smart::duplicates(&rows);
+                    if found.is_empty() {
+                        self.toast("No duplicates in this playlist.");
+                    } else {
+                        self.duplicates = Some((id, found));
+                    }
+                }
+                Some((false, false)) | None => self.load_more(Page::Playlist(id)),
+                Some((false, true)) => {}
+            }
+        }
+        let Some(job) = self.liked_job else { return };
+        let liked = &self.library.liked;
+        let complete = liked.loaded_once && liked.next_offset.is_none() && !liked.loading;
+        if !complete {
+            if !liked.loading {
+                self.load_more(Page::LikedSongs);
+            }
+            return;
+        }
+        self.liked_job = None;
+        let now = jiff::Timestamp::now().as_second();
+        let seed = now as u64;
+        let (uris, name) = match job {
+            LikedJob::Rediscover => (
+                crate::smart::rediscover(&self.library.liked.items, self.plays.plays(), now, seed),
+                "Rediscover".to_owned(),
+            ),
+            LikedJob::Smart { index, .. } => {
+                let Some(rule) = self.settings.smart_playlists.get(index).cloned() else { return };
+                let tempos = &self.tempos;
+                let uris = crate::smart::pick(&rule, &self.library.liked.items, self.plays.plays(), |uri| tempos.bpm(uri), now, seed);
+                (uris, rule.name)
+            }
+        };
+        if uris.is_empty() {
+            self.toast(match job {
+                LikedJob::Rediscover => "Nothing to rediscover yet: no songs liked over a year ago that you haven't played lately.".to_owned(),
+                LikedJob::Smart { .. } => format!("No songs match {name} yet."),
+            });
+            return;
+        }
+        match job {
+            LikedJob::Smart { save: true, .. } => {
+                self.actions.push(Action::CreatePlaylist { name, public: false, add_uris: uris });
+            }
+            _ => {
+                self.toast(format!("Playing {name}: {} songs.", uris.len()));
+                self.actions.push(Action::PlayUris { uris, index: 0 });
+            }
+        }
+    }
+
+    /// Whether the signed-in account is Spotify Free: it can browse, but
+    /// Spotify plays nothing here for it, and it can't host a Jam.
+    pub fn is_free_account(&self) -> bool {
+        self.user
+            .as_ref()
+            .and_then(|user| user.product.as_deref())
+            .is_some_and(|product| product != "premium")
+    }
+
+    /// Whether Claude is still writing the song's story.
+    pub fn song_story_waiting(&self) -> bool {
+        self.song_story_pending.is_some()
+    }
+
+    /// Saves a backup of the settings (ViceTune's and the rest: stations,
+    /// achievements, smart playlists, the look) and the tempos measured.
+    fn backup_settings(&mut self) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name("ViceTune backup.vicetune")
+            .add_filter("ViceTune backup", &["vicetune"])
+            .save_file()
+        else {
+            return;
+        };
+        // Passwords stay on this computer.
+        let mut settings = self.settings.clone();
+        settings.proxy_password.clear();
+        let backup = serde_json::json!({
+            "vicetune_backup": 1,
+            "settings": settings,
+            "tempos": self.tempos.to_json(),
+        });
+        match serde_json::to_vec_pretty(&backup).map_err(|error| error.to_string()).and_then(|bytes| std::fs::write(&path, bytes).map_err(|error| error.to_string())) {
+            Ok(()) => self.toast("Backup saved."),
+            Err(error) => self.toast_error(format!("Couldn't save the backup: {error}")),
+        }
+    }
+
+    /// Restores a backup made by `backup_settings`.
+    fn restore_settings(&mut self, ctx: &egui::Context) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("ViceTune backup", &["vicetune"])
+            .pick_file()
+        else {
+            return;
+        };
+        let restored = std::fs::read(&path)
+            .map_err(|error| error.to_string())
+            .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).map_err(|error| error.to_string()))
+            .and_then(|backup| {
+                if backup["vicetune_backup"].as_u64().is_none() {
+                    return Err("that isn't a ViceTune backup".to_owned());
+                }
+                let settings: crate::settings::Settings =
+                    serde_json::from_value(backup["settings"].clone()).map_err(|error| error.to_string())?;
+                Ok((settings, backup["tempos"].clone()))
+            });
+        match restored {
+            Ok((mut settings, tempos)) => {
+                settings.proxy_password = std::mem::take(&mut self.settings.proxy_password);
+                settings.proxy_password_legacy = self.settings.proxy_password_legacy;
+                self.settings = settings;
+                self.tempos.merge_json(&tempos);
+                self.mark_settings_dirty();
+                ctx.set_zoom_factor(self.settings.zoom);
+                self.actions.push(Action::SettingsChanged);
+                self.actions.push(Action::SetViceTheme(self.settings.vice_theme));
+                self.toast("Backup restored.");
+            }
+            Err(error) => self.toast_error(format!("Couldn't restore the backup: {error}")),
+        }
+    }
+
+    /// Why the playing song is playing, in plain words, from what ViceTune
+    /// knows.
+    pub fn why_this_song(&mut self) -> Vec<String> {
+        let Some(now) = self.now_playing() else { return Vec::new() };
+        let mut reasons = Vec::new();
+        if let Some(on_air) = &self.on_air {
+            let station = &crate::radio::STATIONS[on_air.station];
+            reasons.push(format!(
+                "You're tuned to {} {:.1}, the {} station. It plays songs from your library and Spotify that fit its sound.",
+                station.name, station.freq, station.mood
+            ));
+        } else if self.endless_fed.is_some() && self.settings.endless {
+            reasons.push("Endless is on: when your queue ran low, it added songs like the one you were playing.".into());
+        }
+        if let Some(context) = self.playing_context_uri() {
+            let kind = crate::util::uri_kind(&context).unwrap_or_default();
+            let name = self.context_name(&context);
+            reasons.push(match (kind, name) {
+                ("playlist", Some(name)) => format!("It's on the playlist {name}."),
+                ("album", Some(name)) => format!("It's from the album {name}."),
+                ("artist", Some(name)) => format!("You're playing {name}."),
+                ("collection", _) => "It's one of your Liked Songs.".into(),
+                _ => "It's next in what you started playing.".into(),
+            });
+        }
+        let liked = self.library.liked.items.iter().find(|saved| saved.track.uri == now.uri).and_then(|saved| saved.added_at.clone());
+        if let Some(at) = liked.and_then(|at| at.parse::<jiff::Timestamp>().ok()) {
+            let date = at.to_zoned(jiff::tz::TimeZone::system()).strftime("%-d %B %Y").to_string();
+            reasons.push(format!("You liked it on {date}."));
+        }
+        let times = self.plays.plays().iter().filter(|play| play.track.uri == now.uri).count();
+        if times > 1 {
+            reasons.push(format!("You've played it {times} times."));
+        }
+        if let Some(bpm) = self.tempos.bpm(&now.uri) {
+            reasons.push(format!("It moves at about {bpm:.0} beats per minute."));
+        }
+        if reasons.is_empty() {
+            reasons.push("You chose it.".into());
+        }
+        reasons
+    }
+
+    /// The name of a playlist or album that is playing, when known.
+    fn context_name(&self, uri: &str) -> Option<String> {
+        let Loadable::Loaded(playlists) = &self.library.playlists else { return None };
+        playlists.iter().find(|playlist| playlist.uri == uri).map(|playlist| playlist.name.clone())
+    }
+
+    /// Asks Claude about the playing song: why it fits, a few facts, and
+    /// similar artists.
+    fn ask_song_story(&mut self) {
+        let Some(key) = self.ai_key.clone() else {
+            self.song_story = None;
+            return;
+        };
+        let Some(now) = self.now_playing() else { return };
+        let artist = now.artists.iter().map(|artist| artist.name.as_str()).collect::<Vec<_>>().join(", ");
+        let release = self
+            .song_details(&now.uri)
+            .and_then(|track| track.album.as_ref())
+            .and_then(|album| album.release_date.clone())
+            .unwrap_or_default();
+        let tonight: Vec<String> = self
+            .plays
+            .plays()
+            .iter()
+            .rev()
+            .take(15)
+            .filter_map(|play| play.track.artists.first().map(|artist| artist.name.clone()))
+            .collect();
+        let prompt = format!(
+            "Song: \"{}\" by {artist}, from \"{}\"{}.\nThe listener has lately been playing: {}.\n\n\
+             In three short paragraphs, plainly, no headings or lists:\n\
+             1. Why this song fits what they've been listening to.\n\
+             2. One or two facts about the song: when and how it came out, a sample it uses or that uses it, \
+             a notable cover. Only facts you are sure of; if you aren't sure of any, describe its sound instead, \
+             and don't say you're unsure.\n\
+             3. Three similar artists, in one sentence.",
+            now.title,
+            now.album_name,
+            if release.is_empty() { String::new() } else { format!(", released {release}") },
+            if tonight.is_empty() { "nothing yet".to_owned() } else { tonight.join(", ") },
+        );
+        let (send, receive) = std::sync::mpsc::channel();
+        self.song_story_pending = Some((now.uri.clone(), receive));
+        self.song_story = None;
+        std::thread::spawn(move || {
+            let system = "You are a friendly radio DJ and music nerd talking to one listener. Warm, specific, brief.";
+            let _ = send.send(crate::dj::ask_claude(&key, system, &prompt, 400));
+        });
+    }
+
+    /// Songs Endless found: queued as they are, or, with the mood dial
+    /// turned, ordered calm to energetic first (by Claude when there is a
+    /// key, else by measured tempo).
+    fn endless_found(&mut self, songs: Vec<(String, String, String)>) {
+        if songs.is_empty() {
+            return;
+        }
+        let queued: Vec<(String, String)> = songs.iter().map(|(uri, name, _)| (uri.clone(), name.clone())).collect();
+        if self.settings.mood.abs() < 0.15 {
+            let count = usize::from(self.settings.endless_count.clamp(1, 50));
+            self.actions.push(Action::QueueMany { songs: queued.into_iter().take(count).collect() });
+            return;
+        }
+        let Some(key) = self.ai_key.clone() else {
+            self.queue_by_mood(queued, None);
+            return;
+        };
+        let list: String = songs
+            .iter()
+            .enumerate()
+            .map(|(index, (_, name, artist))| format!("{index}. {name} — {artist}\n"))
+            .collect();
+        let (send, receive) = std::sync::mpsc::channel();
+        self.mood_pending = Some((queued, receive));
+        std::thread::spawn(move || {
+            let prompt = format!(
+                "Order these songs from calmest to most energetic. Reply with only their numbers, \
+                 comma-separated, nothing else.\n\n{list}"
+            );
+            let order = crate::dj::ask_claude(&key, "You sort songs by energy.", &prompt, 300).ok().map(|text| {
+                text.split(|c: char| !c.is_ascii_digit())
+                    .filter_map(|number| number.parse::<usize>().ok())
+                    .collect::<Vec<_>>()
+            });
+            let _ = send.send(order);
+        });
+    }
+
+    /// Queues Endless songs in the mood dial's direction: `order` is the
+    /// songs from calmest to most energetic, when Claude gave it, else the
+    /// tempo ViceTune measured decides.
+    fn queue_by_mood(&mut self, mut songs: Vec<(String, String)>, order: Option<Vec<usize>>) {
+        let mood = self.settings.mood.clamp(-1.0, 1.0);
+        match order.filter(|order| !order.is_empty()) {
+            Some(order) => {
+                let mut ordered: Vec<(String, String)> = order.into_iter().filter_map(|index| songs.get(index).cloned()).collect();
+                if mood > 0.0 {
+                    ordered.reverse();
+                }
+                songs = ordered;
+            }
+            None => {
+                let tempos = &self.tempos;
+                songs.sort_by(|a, b| {
+                    let key = |uri: &str| tempos.bpm(uri).unwrap_or(115.0) * mood.signum();
+                    key(&b.0).total_cmp(&key(&a.0))
+                });
+            }
+        }
+        songs.truncate(usize::from(self.settings.endless_count.clamp(1, 50)));
+        if !songs.is_empty() {
+            self.actions.push(Action::QueueMany { songs });
+        }
+    }
+
+    /// Whether ViceTune is saving power now: the background holds still and
+    /// nothing redraws just to move.
+    pub fn saving_power(&self) -> bool {
+        use crate::settings::Performance;
+        match self.settings.performance {
+            Performance::Off => false,
+            Performance::On => true,
+            Performance::OnBattery => {
+                let conditions = self.power.conditions();
+                conditions.on_battery || conditions.saver
+            }
+        }
+    }
+
+    /// The colours the ink heads for: the season's, a colour set unlocked
+    /// by a streak, or the cover's.
+    pub fn ink_goal(&self, palette: Option<&[[u8; 3]]>) -> [[f32; 3]; 4] {
+        if self.settings.seasonal
+            && let Some(season) = crate::season::Season::now()
+        {
+            return season.ink();
+        }
+        match self.settings.ink_style {
+            crate::settings::InkStyle::Cover => crate::liquid::ink_for(palette),
+            style => crate::liquid::style_ink(style),
+        }
+    }
+
+    /// The listening streak: days in a row with music, up to today.
+    pub fn streak(&self) -> u32 {
+        crate::achievements::streak(&self.settings.tally.days, jiff::Zoned::now().date())
     }
 
     /// The endless queue: near the end of a song with little or nothing
@@ -6140,6 +6579,9 @@ impl App {
             return;
         }
         self.achievements_checked = Some(Instant::now());
+        if self.streak() >= 7 {
+            self.achieve("on_a_roll");
+        }
         let before = self.settings.tally.clone();
         let earned = crate::achievements::from_history(
             self.plays.plays(),
@@ -6353,7 +6795,13 @@ impl App {
         };
         let _ = previous;
         let notes = if self.settings.dj_memory {
-            crate::dj::listener_notes(self.plays.plays(), &next.artist, jiff::Timestamp::now(), self.weather.now.as_ref())
+            let mut notes = crate::dj::listener_notes(self.plays.plays(), &next.artist, jiff::Timestamp::now(), self.weather.now.as_ref());
+            // A streak earns the listener a shout-out.
+            let streak = self.streak();
+            if streak >= 3 {
+                notes.push(format!("They're on a {streak}-day listening streak. Give them a shout-out for it."));
+            }
+            notes
         } else {
             Vec::new()
         };
@@ -6449,6 +6897,7 @@ impl App {
                 Palette::light()
             }
         });
+        let palette = if self.settings.high_contrast { palette.high_contrast() } else { palette };
         if self.applied_dark != Some(dark) || self.palette != palette {
             // The first colours need no reveal, and the mini player's window
             // is drawn by its skin.
@@ -13459,6 +13908,17 @@ impl App {
     /// Apply one queued UI action after drawing, updating optimistic local state
     /// and scheduling any backend work or preference persistence it requires.
     pub(crate) fn apply(&mut self, action: Action, ctx: &egui::Context) {
+        // The sound effects, when on: a click for play, pause and skip, a
+        // tape rewind for going back.
+        if !cfg!(test) {
+            match &action {
+                Action::Previous if self.settings.sfx_rewind => crate::sfx::play_rewind(),
+                Action::TogglePlay | Action::Next | Action::Previous if self.settings.sfx_clicks => {
+                    crate::sfx::play_click();
+                }
+                _ => {}
+            }
+        }
         // Covers buttons, row double-clicks, keyboard/media shortcuts and IPC
         // before any optimistic state or queued request can change.
         let held = self.soloist_recovering()
@@ -14639,6 +15099,64 @@ impl App {
                     self.send_jam(request);
                 }
             }
+            Action::ShowSongInfo => {
+                self.show_song_info = true;
+                if let Some(now) = self.now_playing() {
+                    let _ = self.song_details(&now.uri);
+                    if self.song_story.as_ref().is_some_and(|(uri, _)| *uri != now.uri) {
+                        self.song_story = None;
+                    }
+                }
+            }
+            Action::AskSongStory => self.ask_song_story(),
+            Action::SaySongStory => {
+                let station = self.on_air.as_ref().map_or(0, |on_air| on_air.station);
+                let cache = self.dirs.cache.clone();
+                let text = self.song_story.as_ref().and_then(|(_, story)| story.clone().ok());
+                match (crate::dj::voice_for(&cache, station), text) {
+                    (Some(voice), Some(text)) => {
+                        if !crate::dj::say(&cache, &voice, &text) {
+                            self.toast("The DJ voices aren't installed yet. Install them in the Radio DJ window.");
+                        }
+                    }
+                    _ => self.toast("The DJ voices aren't ready yet."),
+                }
+            }
+            Action::PlayRediscover => {
+                self.liked_job = Some(LikedJob::Rediscover);
+                self.toast("Finding songs to rediscover…");
+            }
+            Action::PlaySmartPlaylist(index) => {
+                self.liked_job = Some(LikedJob::Smart { index, save: false });
+            }
+            Action::SaveSmartPlaylist(index) => {
+                self.liked_job = Some(LikedJob::Smart { index, save: true });
+            }
+            Action::ShowSmartPlaylists => self.show_smart = true,
+            Action::FindDuplicates(id) => {
+                self.toast("Looking for duplicates…");
+                self.duplicates_for = Some(id);
+            }
+            Action::RemoveDuplicates { playlist_id, rows } => {
+                self.duplicates = None;
+                let (positions, uris): (Vec<u32>, Vec<String>) =
+                    rows.into_iter().map(|(row, uri)| (row as u32, uri)).unzip();
+                self.toast(format!("Removing {} duplicate songs.", uris.len()));
+                self.apply(Action::RemoveFromPlaylist { playlist_id, uris, positions }, ctx);
+            }
+            Action::ShowWelcome(open) => {
+                self.show_welcome = open;
+                if !open && !self.settings.welcome_seen {
+                    self.settings.welcome_seen = true;
+                    self.mark_settings_dirty();
+                }
+            }
+            Action::SetBubble(open) => {
+                self.settings.bubble = open;
+                self.mark_settings_dirty();
+            }
+            Action::BackupSettings => self.backup_settings(),
+            Action::RestoreSettings => self.restore_settings(ctx),
             Action::ShowViceSettings => {
                 self.show_vice_settings = true;
                 self.weather_input = self.settings.weather_city.clone();
@@ -15778,9 +16296,12 @@ impl App {
             .and_then(crate::appearance::SystemAppearance::animations);
         #[cfg(not(target_os = "linux"))]
         let desktop = None;
-        if self.motion.refresh(Instant::now(), desktop) {
-            log::debug!("reduce motion: {}", self.motion.reduced());
-            crate::motion::apply(ctx, self.motion.reduced());
+        let changed = self.motion.refresh(Instant::now(), desktop);
+        // ViceTune's own calm switch stills everything too.
+        let still = self.motion.reduced() || self.settings.calm;
+        if changed || crate::motion::reduced(ctx) != still {
+            log::debug!("reduce motion: {still}");
+            crate::motion::apply(ctx, still);
         }
     }
 

@@ -136,6 +136,35 @@ impl Palette {
         })
     }
 
+    /// The same colours made easier to read: solid panels instead of
+    /// glass, brighter secondary text, firmer edges.
+    pub fn high_contrast(mut self) -> Self {
+        let solid = |colour: Color32| {
+            let [r, g, b, _] = colour.to_srgba_unmultiplied();
+            Color32::from_rgb(r, g, b)
+        };
+        if self.glass {
+            self.panel = Color32::from_rgb(10, 10, 14);
+            self.surface = Color32::from_rgb(24, 24, 30);
+            self.surface_hover = Color32::from_rgb(40, 40, 50);
+            self.surface_active = Color32::from_rgb(58, 58, 70);
+            self.overlay = Color32::from_rgb(16, 16, 22);
+        } else {
+            self.panel = solid(self.panel);
+            self.overlay = solid(self.overlay);
+        }
+        let (text, edge) = if self.dark { (Color32::WHITE, 120) } else { (Color32::BLACK, 140) };
+        self.text = text;
+        self.secondary = text.lerp_to_gamma(self.secondary, 0.35);
+        self.dim = text.lerp_to_gamma(self.dim, 0.55);
+        self.outline = if self.dark {
+            Color32::from_white_alpha(edge)
+        } else {
+            Color32::from_black_alpha(edge)
+        };
+        self
+    }
+
     /// The liquid glass look: near-black water, dark see-through glass
     /// with hairline edges, white pills for the main buttons.
     pub fn glass() -> Self {

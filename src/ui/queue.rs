@@ -12,6 +12,63 @@ use crate::theme::{self, Icon};
 
 use super::widgets::{self, TrackRow};
 
+/// The mood dial: a knob from calm (left) to energetic (right). Drag it
+/// up or down, scroll on it, or use the arrow keys once it has focus;
+/// double-click puts it back in the middle.
+fn mood_dial(ui: &mut egui::Ui, value: &mut f32, lit: egui::Color32, track: egui::Color32) -> egui::Response {
+    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(40.0, 40.0), egui::Sense::click_and_drag());
+    let before = *value;
+    if response.dragged() {
+        *value -= response.drag_delta().y / 80.0;
+    }
+    if response.hovered() {
+        let scroll = ui.input(|input| input.smooth_scroll_delta.y);
+        *value += scroll / 400.0;
+    }
+    if response.has_focus() {
+        ui.input(|input| {
+            if input.key_pressed(egui::Key::ArrowUp) || input.key_pressed(egui::Key::ArrowRight) {
+                *value += 0.1;
+            }
+            if input.key_pressed(egui::Key::ArrowDown) || input.key_pressed(egui::Key::ArrowLeft) {
+                *value -= 0.1;
+            }
+        });
+    }
+    if response.double_clicked() {
+        *value = 0.0;
+    }
+    *value = value.clamp(-1.0, 1.0);
+    if (*value - before).abs() > f32::EPSILON {
+        response.mark_changed();
+    }
+    let shown = *value;
+    response.widget_info(|| egui::WidgetInfo::slider(true, f64::from(shown), "Mood: calmer to more energetic"));
+    let painter = ui.painter();
+    let centre = rect.center();
+    let radius = 16.0;
+    let angle = |v: f32| std::f32::consts::PI * (0.5 + 0.75 * v) + std::f32::consts::PI;
+    let arc = |from: f32, to: f32, colour: egui::Color32, width: f32| {
+        let steps = 24;
+        let points: Vec<egui::Pos2> = (0..=steps)
+            .map(|i| {
+                let a = angle(from + (to - from) * i as f32 / steps as f32);
+                centre + egui::vec2(a.cos(), a.sin()) * radius
+            })
+            .collect();
+        painter.add(egui::Shape::line(points, egui::Stroke::new(width, colour)));
+    };
+    arc(-1.0, 1.0, track, 3.0);
+    arc(0.0, shown, lit, 3.0);
+    painter.circle_filled(centre, 11.0, ui.visuals().widgets.inactive.bg_fill);
+    let a = angle(shown);
+    painter.line_segment(
+        [centre + egui::vec2(a.cos(), a.sin()) * 4.0, centre + egui::vec2(a.cos(), a.sin()) * 10.0],
+        egui::Stroke::new(2.0, egui::Color32::WHITE),
+    );
+    response.on_hover_text("Drag, scroll or use the arrow keys. Double-click for the middle.")
+}
+
 pub fn page(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     ui.add_space(8.0);
@@ -386,6 +443,31 @@ fn contents(app: &mut App, ui: &mut egui::Ui, compact: bool) {
             theme::text(ui, "Similar songs join when the queue runs low", theme::regular(12.0), palette.secondary);
         }
     });
+    if app.settings.endless {
+        ui.horizontal(|ui| {
+            let mut mood = app.settings.mood;
+            if mood_dial(ui, &mut mood, app.vibe.neon(), palette.outline).changed() {
+                app.settings.mood = mood;
+                app.mark_settings_dirty();
+            }
+            ui.vertical(|ui| {
+                let label = match mood {
+                    m if m < -0.6 => "Mood: very calm",
+                    m if m < -0.15 => "Mood: calmer",
+                    m if m <= 0.15 => "Mood: as it comes",
+                    m if m <= 0.6 => "Mood: more energy",
+                    _ => "Mood: full energy",
+                };
+                theme::text(ui, label, theme::medium(13.0), palette.text);
+                theme::text(
+                    ui,
+                    "Turn the dial: Endless picks calmer or more energetic songs.",
+                    theme::regular(11.5),
+                    palette.secondary,
+                );
+            });
+        });
+    }
     ui.add_space(8.0);
     let now = app.now_playing();
     // Prefer the player's current track because the Web API can lag after a

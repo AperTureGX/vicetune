@@ -52,7 +52,7 @@ impl Liquid {
     /// Moves the ink on: towards the cover's colours, and along with the
     /// music while `moving`. `energy` is how loud the bass is, 0 to 1;
     /// `kick` is the beat, near 1 on a kick drum.
-    pub fn step(&mut self, palette: Option<&[[u8; 3]]>, moving: bool, energy: f32, kick: f32) {
+    pub fn step(&mut self, goal: [[f32; 3]; 4], moving: bool, energy: f32, kick: f32) {
         let now = Instant::now();
         let dt = now.duration_since(self.last).as_secs_f32().min(0.1);
         self.last = now;
@@ -72,7 +72,6 @@ impl Liquid {
             self.speed = 0.0;
         }
         self.time += dt * self.speed;
-        let goal = palette.and_then(ink_from).unwrap_or(DEFAULT_INK);
         let k = 1.0 - (-dt * 3.0 / FADE_SECONDS).exp();
         for (colour, goal) in self.ink.iter_mut().zip(goal) {
             for (channel, goal) in colour.iter_mut().zip(goal) {
@@ -82,11 +81,10 @@ impl Liquid {
     }
 
     /// Whether the colours are still on their way to a new song's.
-    pub fn settled(&self, palette: Option<&[[u8; 3]]>) -> bool {
+    pub fn settled(&self, goal: [[f32; 3]; 4]) -> bool {
         if self.speed > 0.0 {
             return false;
         }
-        let goal = palette.and_then(ink_from).unwrap_or(DEFAULT_INK);
         self.ink
             .iter()
             .flatten()
@@ -122,6 +120,23 @@ impl Liquid {
             }
         });
         painter.add(egui::PaintCallback { rect, callback: Arc::new(callback) });
+    }
+}
+
+/// The ink for a cover's colours, or the default ink without one.
+pub fn ink_for(palette: Option<&[[u8; 3]]>) -> [[f32; 3]; 4] {
+    palette.and_then(ink_from).unwrap_or(DEFAULT_INK)
+}
+
+/// The ink of a colour set unlocked by a listening streak.
+pub fn style_ink(style: crate::settings::InkStyle) -> [[f32; 3]; 4] {
+    use crate::settings::InkStyle;
+    match style {
+        InkStyle::Cover => DEFAULT_INK,
+        InkStyle::Sunset => [[0.98, 0.42, 0.30], [0.62, 0.18, 0.62], [0.99, 0.72, 0.28], [0.90, 0.25, 0.50]],
+        InkStyle::Aurora => [[0.20, 0.90, 0.60], [0.35, 0.25, 0.85], [0.15, 0.75, 0.85], [0.55, 0.95, 0.45]],
+        InkStyle::Gold => [[0.98, 0.78, 0.30], [0.70, 0.42, 0.12], [0.99, 0.92, 0.70], [0.85, 0.55, 0.18]],
+        InkStyle::Chrome => [[0.85, 0.87, 0.92], [0.42, 0.46, 0.56], [0.70, 0.80, 0.95], [0.60, 0.62, 0.70]],
     }
 }
 
@@ -404,11 +419,11 @@ mod tests {
         let mut liquid = Liquid::default();
         let before = liquid.time;
         std::thread::sleep(std::time::Duration::from_millis(5));
-        liquid.step(None, false, 0.0, 0.0);
+        liquid.step(DEFAULT_INK, false, 0.0, 0.0);
         assert_eq!(liquid.time, before);
         for _ in 0..5 {
             std::thread::sleep(std::time::Duration::from_millis(5));
-            liquid.step(None, true, 0.0, 0.0);
+            liquid.step(DEFAULT_INK, true, 0.0, 0.0);
         }
         assert!(liquid.time > before);
     }
@@ -419,7 +434,7 @@ mod tests {
             let mut liquid = Liquid::default();
             for _ in 0..20 {
                 std::thread::sleep(std::time::Duration::from_millis(5));
-                liquid.step(None, true, energy, 0.0);
+                liquid.step(DEFAULT_INK, true, energy, 0.0);
             }
             liquid
         };
@@ -429,7 +444,7 @@ mod tests {
         // Stopping eases off rather than freezing at once.
         std::thread::sleep(std::time::Duration::from_millis(20));
         let before = loud.speed;
-        loud.step(None, false, 0.0, 0.0);
+        loud.step(DEFAULT_INK, false, 0.0, 0.0);
         assert!(loud.speed > 0.0 && loud.speed < before);
     }
 }

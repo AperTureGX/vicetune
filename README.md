@@ -126,6 +126,30 @@ ViceTune plays the music itself, so its equaliser changes the real sound. Beside
 
 While the Discord app is open on the same computer, your profile shows **Listening to ViceTune** with the song, artist, cover and time left. It clears when you pause. Turn it off under **Settings → Appearance → Discord status**.
 
+## Comfort and getting started
+
+- **ViceTune settings → Comfort:** a text and interface size slider, **High contrast** (solid panels instead of glass, brighter text, firmer edges, a fainter background), **Calm** (all motion off in one click, whatever Windows says), and **Save power** (Off, On battery, Always: the background holds still and the window redraws only when something changes).
+- **Keyboard:** Tab moves between every button, tile and field, with a visible ring around the one you're on; Enter or Space presses it. Ctrl+I opens This song.
+- **Welcome tour:** a short tour of stations, DJs, Jams and settings on the first start; open it again from Comfort.
+- **Spotify Free:** Home says up front that browsing is free and playing music and hosting Jams need Premium; the Jam window lets Free accounts join a friend's Jam.
+
+## Discover
+
+- **This song** (right-click the playing song, the car button, or Ctrl+I): why it's playing (the station, playlist or Endless that picked it, when you liked it, how often you've played it, its tempo), its release date and length, and — with a Claude key — its story: why it fits your listening, a fact or two, and similar artists. *Let the DJ say it* reads it out in a station DJ's voice.
+- **Mood dial:** in the queue under ∞ Endless. Turn it toward calmer or more energy and Endless picks accordingly (Claude judges each song when there's a key; otherwise the tempos ViceTune has measured decide).
+- **Rediscover** (on Home): songs you liked over a year ago and haven't played in three months.
+- **Smart playlists** (car button): rules over your Liked Songs — faster or slower than a tempo, not played in so many days, liked recently or long ago, an artist — played at once or saved to Spotify. Tempo rules only find songs you've played in ViceTune, since that's where tempo is measured.
+- **Find duplicates** (the "…" menu of a playlist you own): the same song twice, or the same title by the same artist (a remaster), with the extra copies removed in one go.
+
+## Fun
+
+- **Seasons:** snow and red and green at Christmas, fireworks around midnight on New Year's Eve, embers at Halloween, warm colours in summer.
+- **Desktop bubble:** a small always-on-top now-playing window with the ink inside; drag it anywhere, double-click for the big window.
+- **Sound effects** (each optional): a soft click when you play, pause or skip, a tape rewind when you go back, vinyl crackle under songs from before 1985.
+- **Streaks:** listening days in a row unlock ink colour sets (Sunset at 3 days, Aurora at 7, Gold at 14, Chrome at 30), the On a Roll achievement, and a shout-out from the AI DJ.
+- **Backup and restore** (Sounds & extras): your settings, achievements, stations, smart playlists and measured tempos in one file, without passwords.
+- **Start with Windows:** in the tray, ready in the background.
+
 ## Jams
 
 Listen together, like in Spotify. Open **Jam** from the car button (or *Start a Jam* under the devices list) and start one: ViceTune shows an invite link and a QR code. Friends scan the code with their phone or open the link, and it opens in their own Spotify app, on any phone or computer. Everyone can add songs to the queue, and the music plays on ViceTune. The window shows who's listening; the host can end the Jam, a guest can leave it.

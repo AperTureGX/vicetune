@@ -653,7 +653,15 @@ fn now_playing_block(app: &mut App, ui: &mut egui::Ui, region: Rect, now: Option
         for response in &responses {
             egui::Popup::context_menu(response)
                 .frame(super::widgets::menu_frame(&palette))
-                .show(|ui| super::widgets::item_menu(ui, app, item, context.as_ref(), None));
+                .show(|ui| {
+                    // The playing song's own extra: why it's on, and its story.
+                    if ui.button("This song: why it's playing").clicked() {
+                        app.actions.push(Action::ShowSongInfo);
+                        ui.close();
+                    }
+                    ui.separator();
+                    super::widgets::item_menu(ui, app, item, context.as_ref(), None)
+                });
         }
     }
 

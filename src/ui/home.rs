@@ -140,8 +140,20 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
                 app.actions.push(Action::OpenWrapped);
             }
         }
+        if cards {
+            let line = "Songs you loved a year ago and haven't played since";
+            if card(ui, vec2(wide, 58.0), egui::Color32::from_rgb(120, 200, 255), &gettext(app.locale, "Rediscover"), line, Icon::Refresh).clicked() {
+                app.actions.push(Action::PlayRediscover);
+            }
+        }
+        if app.is_free_account() {
+            let line = "Browse everything free. Playing music here and hosting Jams need Spotify Premium.";
+            if card(ui, vec2(wide, 58.0), egui::Color32::from_rgb(52, 211, 129), &gettext(app.locale, "You're on Spotify Free"), line, Icon::Info).clicked() {
+                app.actions.push(Action::OpenUrl("https://www.spotify.com/premium/".into()));
+            }
+        }
     });
-    if last.is_some() || wrapped_ready {
+    if last.is_some() || wrapped_ready || cards {
         ui.add_space(12.0);
     }
 

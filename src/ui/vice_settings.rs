@@ -6,12 +6,13 @@ use egui::{Align, Layout, RichText, vec2};
 
 use crate::app::App;
 use crate::model::Action;
-use crate::settings::{Backdrop, DjTalk, PlayerBarVis, ViceTheme};
+use crate::settings::{Backdrop, DjTalk, InkStyle, Performance, PlayerBarVis, ViceTheme};
 use crate::theme::{self, Palette};
 use crate::ui::widgets;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
+    Comfort,
     #[default]
     Look,
     Motion,
@@ -20,10 +21,12 @@ pub enum Tab {
     Rewards,
     HomeQueue,
     Connections,
+    Extras,
 }
 
 impl Tab {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 9] = [
+        Self::Comfort,
         Self::Look,
         Self::Motion,
         Self::Weather,
@@ -31,6 +34,7 @@ impl Tab {
         Self::Rewards,
         Self::HomeQueue,
         Self::Connections,
+        Self::Extras,
     ];
 
     fn label(self) -> &'static str {
@@ -42,6 +46,8 @@ impl Tab {
             Self::Rewards => "Achievements",
             Self::HomeQueue => "Home & queue",
             Self::Connections => "Discord",
+            Self::Comfort => "Comfort",
+            Self::Extras => "Sounds & extras",
         }
     }
 }
@@ -57,7 +63,10 @@ fn row(ui: &mut egui::Ui, palette: &Palette, title: &str, about: &str, control: 
             ui.label(RichText::new(title).strong().color(palette.text));
             ui.label(RichText::new(about).small().color(palette.secondary));
         });
-        ui.with_layout(Layout::right_to_left(Align::Center), control);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.spacing_mut().slider_width = 150.0;
+            control(ui);
+        });
     });
     ui.add_space(6.0);
     ui.separator();
@@ -151,6 +160,8 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                         Tab::Rewards => rewards(app, ui, &palette),
                         Tab::HomeQueue => home_queue(app, ui, &palette),
                         Tab::Connections => connections(app, ui, &palette),
+                        Tab::Comfort => comfort(app, ui, &palette),
+                        Tab::Extras => extras(app, ui, &palette),
                     });
                 });
             });
@@ -162,6 +173,106 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
     if !open {
         app.show_vice_settings = false;
     }
+}
+
+fn comfort(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
+    let mut changed = false;
+    heading(ui, palette, "Reading");
+    row(ui, palette, "Text and interface size", "Makes everything bigger or smaller. Ctrl and + or − does it too.", |ui| {
+        let mut zoom = app.settings.zoom;
+        ui.label(format!("{:.0}%", zoom * 100.0));
+        if ui.add(egui::Slider::new(&mut zoom, 0.75..=2.0).step_by(0.05).show_value(false)).changed() {
+            app.settings.zoom = zoom;
+            ui.ctx().set_zoom_factor(zoom);
+            changed = true;
+        }
+    });
+    let s = &mut app.settings;
+    row(ui, palette, "High contrast", "Solid panels instead of glass, brighter text, firmer edges, and a fainter background.", |ui| {
+        changed |= toggle(ui, palette, "High contrast", &mut s.high_contrast);
+    });
+    heading(ui, palette, "Motion");
+    row(ui, palette, "Calm", "Turns off all motion in ViceTune: the moving background, pulses, slides, zooms and scrolling titles. Separate from the Windows setting.", |ui| {
+        changed |= toggle(ui, palette, "Calm", &mut s.calm);
+    });
+    heading(ui, palette, "Keyboard");
+    ui.label(
+        RichText::new(
+            "Press Tab to move between buttons, Enter or Space to press one, and Escape to close a window. \
+             A ring shows where you are. Ctrl+I opens This song, Ctrl+F searches.",
+        )
+        .color(palette.secondary),
+    );
+    heading(ui, palette, "Power");
+    row(ui, palette, "Save power", "The background holds still and the window redraws only when something changes. For laptops on battery and older computers.", |ui| {
+        if let Some(choice) = choices(ui, palette, s.performance, &Performance::ALL.map(|mode| (mode, mode.label()))) {
+            s.performance = choice;
+            changed = true;
+        }
+    });
+    if app.saving_power() {
+        ui.label(RichText::new("Saving power now.").small().color(palette.secondary));
+    }
+    heading(ui, palette, "Getting started");
+    row(ui, palette, "Welcome tour", "The short tour of stations, DJs, Jams and settings.", |ui| {
+        if ui.button("Show the tour").clicked() {
+            app.actions.push(Action::ShowWelcome(true));
+        }
+    });
+    changed
+}
+
+fn extras(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
+    let mut changed = false;
+    let s = &mut app.settings;
+    heading(ui, palette, "Sound effects");
+    row(ui, palette, "Button clicks", "A soft click when you play, pause or skip.", |ui| {
+        changed |= toggle(ui, palette, "Button clicks", &mut s.sfx_clicks);
+    });
+    row(ui, palette, "Tape rewind", "A tape rewinding when you go back a song.", |ui| {
+        changed |= toggle(ui, palette, "Tape rewind", &mut s.sfx_rewind);
+    });
+    row(ui, palette, "Vinyl crackle", "Soft crackle under songs from before 1985, while they play here.", |ui| {
+        changed |= toggle(ui, palette, "Vinyl crackle", &mut s.sfx_crackle);
+    });
+    heading(ui, palette, "Seasons");
+    let season = crate::season::Season::now().map(|season| format!(" It's {} now.", season.label())).unwrap_or_default();
+    let about = format!("Snow and red and green at Christmas, fireworks at midnight on New Year's Eve, embers at Halloween, warm colours in summer.{season}");
+    row(ui, palette, "Seasonal looks", &about, |ui| {
+        changed |= toggle(ui, palette, "Seasonal looks", &mut s.seasonal);
+    });
+    heading(ui, palette, "Desktop bubble");
+    let mut bubble = s.bubble;
+    row(ui, palette, "Floating now playing", "A small window that stays on top with the song, controls and the ink. Drag it anywhere; double-click it for the big window.", |ui| {
+        if toggle(ui, palette, "Desktop bubble", &mut bubble) {
+            app.actions.push(Action::SetBubble(bubble));
+        }
+    });
+    if app.autostart.is_some_and(|state| state != fastframe_autostart::State::Unsupported) {
+        use fastframe_autostart::Start;
+        heading(ui, palette, "Start with Windows");
+        let current = app.start_with_computer();
+        row(ui, palette, "Open ViceTune when you sign in", "In the tray: ready in the background, without a window, so music is a click away.", |ui| {
+            let options = [(None, "Off"), (Some(Start::Window), "With the window"), (Some(Start::Hidden), "In the tray")];
+            if let Some(choice) = choices(ui, palette, current, &options) {
+                if choice == Some(Start::Hidden) && !app.settings.keep_playing_in_background {
+                    app.settings.keep_playing_in_background = true;
+                    changed = true;
+                }
+                app.actions.push(Action::SetStartWithComputer(choice));
+            }
+        });
+    }
+    heading(ui, palette, "Backup");
+    row(ui, palette, "Back up ViceTune", "Saves your settings, achievements, stations, smart playlists and measured tempos to a file, to bring to another computer. Passwords aren't included.", |ui| {
+        if ui.button("Restore…").clicked() {
+            app.actions.push(Action::RestoreSettings);
+        }
+        if ui.button("Save backup…").clicked() {
+            app.actions.push(Action::BackupSettings);
+        }
+    });
+    changed
 }
 
 fn look(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
@@ -197,6 +308,31 @@ fn look(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
             changed = true;
         }
     });
+    let streak = app.streak();
+    let mut ink_choice = None;
+    row_below(
+        ui,
+        palette,
+        "Ink colours",
+        &format!("The cover's colours, or a set unlocked by listening days in a row. Your streak: {streak} {}.", if streak == 1 { "day" } else { "days" }),
+        |ui| {
+            for style in InkStyle::ALL {
+                let needed = style.streak_needed();
+                let unlocked = streak >= needed || app.settings.ink_style == style;
+                let label = if unlocked { style.label().to_owned() } else { format!("{} · {needed} days", style.label()) };
+                let selected = app.settings.ink_style == style;
+                let response = ui.add_enabled(unlocked, egui::Button::selectable(selected, label));
+                if response.clicked() && !selected {
+                    ink_choice = Some(style);
+                }
+            }
+        },
+    );
+    if let Some(style) = ink_choice {
+        app.settings.ink_style = style;
+        changed = true;
+    }
+    let s = &mut app.settings;
     row(ui, palette, "How much it shows", "Lower keeps the pages calm; higher lets the background shine through.", |ui| {
         changed |= ui
             .add_enabled(s.background != Backdrop::Plain, egui::Slider::new(&mut s.backdrop_strength, 0.25..=2.0).show_value(false))
@@ -390,6 +526,25 @@ fn home_queue(app: &mut App, ui: &mut egui::Ui, palette: &Palette) -> bool {
         if let Some(count) = choices(ui, palette, s.endless_count, &options) {
             s.endless_count = count;
             changed = true;
+        }
+    });
+    row(ui, palette, "Mood", "Calmer or more energetic songs from Endless. With a Claude key the DJ judges each song; without one, ViceTune goes by the tempos it has measured. The dial is in the queue too.", |ui| {
+        ui.label(match s.mood {
+            m if m < -0.15 => "Calmer",
+            m if m > 0.15 => "More energy",
+            _ => "As it comes",
+        });
+        changed |= ui.add(egui::Slider::new(&mut s.mood, -1.0..=1.0).show_value(false)).changed();
+    });
+    heading(ui, palette, "Discover");
+    row(ui, palette, "Rediscover", "Plays songs you liked over a year ago and haven't played in three months.", |ui| {
+        if ui.button("Play Rediscover").clicked() {
+            app.actions.push(Action::PlayRediscover);
+        }
+    });
+    row(ui, palette, "Smart playlists", "Rules that pick songs from your Liked Songs: tempo, not played lately, when you liked them, artist.", |ui| {
+        if ui.button("Open smart playlists").clicked() {
+            app.actions.push(Action::ShowSmartPlaylists);
         }
     });
     changed

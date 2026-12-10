@@ -90,6 +90,70 @@ pub enum DjTalk {
     Often,
 }
 
+/// When ViceTune saves power: the background holds still and the window
+/// redraws only when something changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Performance {
+    /// Always full motion.
+    Off,
+    /// On battery or with the system's energy saver on.
+    #[default]
+    OnBattery,
+    /// Always, for older computers.
+    On,
+}
+
+impl Performance {
+    pub const ALL: [Self; 3] = [Self::Off, Self::OnBattery, Self::On];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::OnBattery => "On battery",
+            Self::On => "Always",
+        }
+    }
+}
+
+/// The liquid background's colours. The cover's are always there; the
+/// others unlock with listening streaks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InkStyle {
+    #[default]
+    Cover,
+    Sunset,
+    Aurora,
+    Gold,
+    Chrome,
+}
+
+impl InkStyle {
+    pub const ALL: [Self; 5] = [Self::Cover, Self::Sunset, Self::Aurora, Self::Gold, Self::Chrome];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cover => "From the cover",
+            Self::Sunset => "Sunset",
+            Self::Aurora => "Aurora",
+            Self::Gold => "Gold",
+            Self::Chrome => "Chrome",
+        }
+    }
+
+    /// The listening streak, in days, that unlocks it.
+    pub fn streak_needed(self) -> u32 {
+        match self {
+            Self::Cover => 0,
+            Self::Sunset => 3,
+            Self::Aurora => 7,
+            Self::Gold => 14,
+            Self::Chrome => 30,
+        }
+    }
+}
+
 /// What fills the window behind the pages.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -139,6 +203,15 @@ impl Settings {
         self.home_for_you = fresh.home_for_you;
         self.home_stations = fresh.home_stations;
         self.endless_count = fresh.endless_count;
+        self.calm = fresh.calm;
+        self.high_contrast = fresh.high_contrast;
+        self.performance = fresh.performance;
+        self.mood = fresh.mood;
+        self.seasonal = fresh.seasonal;
+        self.sfx_clicks = fresh.sfx_clicks;
+        self.sfx_rewind = fresh.sfx_rewind;
+        self.sfx_crackle = fresh.sfx_crackle;
+        self.ink_style = fresh.ink_style;
         self.endless = fresh.endless;
         self.vice_theme = fresh.vice_theme;
         self.dj_talk = fresh.dj_talk;
@@ -622,6 +695,30 @@ pub struct Settings {
     pub home_stations: bool,
     /// How many songs the endless queue adds at a time.
     pub endless_count: u8,
+    /// Comfort: no motion at all, whatever the system says; solid panels
+    /// and stronger text.
+    pub calm: bool,
+    pub high_contrast: bool,
+    /// When the background holds still and the window redraws less.
+    pub performance: Performance,
+    /// Whether the first-run tour has been seen.
+    pub welcome_seen: bool,
+    /// The mood dial: -1 calmer to 1 more energetic; Endless follows it.
+    pub mood: f32,
+    /// Christmas, New Year's Eve, Halloween and summer looks.
+    pub seasonal: bool,
+    /// Sound effects: clicks on the player's buttons, a tape rewind when
+    /// skipping back, vinyl crackle under old songs.
+    pub sfx_clicks: bool,
+    pub sfx_rewind: bool,
+    pub sfx_crackle: bool,
+    /// The ink's colours: the cover's, or one unlocked by a streak.
+    pub ink_style: InkStyle,
+    /// Smart playlists: rules for picking songs.
+    pub smart_playlists: Vec<crate::smart::SmartPlaylist>,
+    /// The floating now-playing bubble, and where it was left.
+    pub bubble: bool,
+    pub bubble_at: Option<[f32; 2]>,
     pub weather_fahrenheit: bool,
     /// ViceTune achievements unlocked, by id, with when.
     pub achievements: std::collections::BTreeMap<String, i64>,
@@ -821,6 +918,20 @@ impl Default for Settings {
             home_for_you: true,
             home_stations: true,
             endless_count: 10,
+            calm: false,
+            high_contrast: false,
+            performance: Performance::OnBattery,
+            // The tests open on the app itself, not the tour.
+            welcome_seen: cfg!(test),
+            mood: 0.0,
+            seasonal: true,
+            sfx_clicks: false,
+            sfx_rewind: false,
+            sfx_crackle: false,
+            ink_style: InkStyle::Cover,
+            smart_playlists: Vec::new(),
+            bubble: false,
+            bubble_at: None,
             weather_fahrenheit: false,
             achievements: std::collections::BTreeMap::new(),
             tally: crate::achievements::Tally::default(),

@@ -27,6 +27,7 @@ pub const ALL: &[Achievement] = &[
     Achievement { id: "show_off", name: "Show-Off", done: "Made a share card.", hint: Some("Let people see what you're playing.") },
     Achievement { id: "year_in_neon", name: "Year in Neon", done: "Watched your Vice Wrapped.", hint: Some("Your listening, wrapped.") },
     Achievement { id: "marathon", name: "Marathon", done: "Played 60 songs in one day.", hint: Some("Keep it going all day.") },
+    Achievement { id: "on_a_roll", name: "On a Roll", done: "Listened 7 days in a row.", hint: Some("Keep a streak going for a week.") },
     Achievement { id: "regular", name: "Regular", done: "Listened on 7 different days.", hint: Some("Come back tomorrow. And the day after.") },
     Achievement { id: "crate_digger", name: "Crate Digger", done: "Played 100 different artists.", hint: Some("Dig deeper.") },
     Achievement { id: "storm_chaser", name: "Storm Chaser", done: "Kept the music on through a storm.", hint: None },
@@ -83,6 +84,28 @@ pub fn from_history(plays: &[PlayHistory], tally: &mut Tally, zone: &jiff::tz::T
     earned
 }
 
+/// The listening streak on `today`: days in a row with music, ending today
+/// or, before today's first song, yesterday.
+pub fn streak(days: &BTreeSet<String>, today: jiff::civil::Date) -> u32 {
+    let listened = |date: jiff::civil::Date| days.contains(&date.to_string());
+    let mut day = today;
+    if !listened(day) {
+        match day.yesterday() {
+            Ok(yesterday) => day = yesterday,
+            Err(_) => return 0,
+        }
+    }
+    let mut count = 0;
+    while listened(day) {
+        count += 1;
+        match day.yesterday() {
+            Ok(yesterday) => day = yesterday,
+            Err(_) => break,
+        }
+    }
+    count
+}
+
 /// Unlocks `id` if it is not yet: returns whether it is new.
 pub fn unlock(unlocked: &mut BTreeMap<String, i64>, id: &str) -> bool {
     if find(id).is_none() || unlocked.contains_key(id) {
@@ -111,6 +134,19 @@ mod tests {
         let earned = from_history(&[play("2026-12-05T03:20:00Z", "Kavinsky")], &mut tally, &jiff::tz::TimeZone::UTC);
         assert_eq!(earned, vec!["night_owl"]);
         assert_eq!(tally.days.len(), 1);
+    }
+
+    #[test]
+    fn streaks_count_days_in_a_row() {
+        let days: BTreeSet<String> = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-01"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let date = |text: &str| text.parse::<jiff::civil::Date>().unwrap();
+        assert_eq!(streak(&days, date("2026-12-09")), 3);
+        // Before today's first song, yesterday's streak still counts.
+        assert_eq!(streak(&days, date("2026-12-10")), 3);
+        assert_eq!(streak(&days, date("2026-12-12")), 0);
     }
 
     #[test]

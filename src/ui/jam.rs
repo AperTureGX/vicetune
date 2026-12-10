@@ -52,8 +52,15 @@ fn start(app: &mut App, ui: &mut egui::Ui) {
         .color(palette.secondary),
     );
     ui.add_space(4.0);
+    let free = app.is_free_account();
+    if free {
+        ui.label(
+            RichText::new("You're on Spotify Free. Hosting a Jam needs Premium, but you can join a friend's Jam below.")
+                .color(Color32::from_rgb(52, 211, 129)),
+        );
+    }
     let start = ui.add_enabled(
-        !app.jam_busy,
+        !app.jam_busy && !free,
         egui::Button::new(RichText::new("Start a Jam").strong().color(palette.on_accent))
             .fill(palette.accent)
             .corner_radius(20.0)
