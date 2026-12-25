@@ -109,84 +109,33 @@
   .cta { display: flex; gap: 14px; margin-top: 30px; flex-wrap: wrap; }
   .fine { margin-top: 18px; font-size: 13.5px; color: var(--muted); }
 
-  /* App mockup, drawn in CSS */
+  /* The app, tilted */
   .stage { perspective: 1600px; display: flex; justify-content: center; }
-  .app {
+  .shot {
     width: 100%;
-    max-width: 560px;
-    aspect-ratio: 1.5;
-    border-radius: 16px;
+    max-width: 580px;
+    height: auto;
+    border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    background: linear-gradient(160deg, #1b1b24, #111117 60%);
     transform: rotateY(-16deg) rotateX(7deg) rotateZ(1deg);
     box-shadow:
       0 40px 120px rgba(100, 80, 255, 0.30),
-      0 20px 60px rgba(0, 0, 0, 0.6),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    display: grid;
-    grid-template-columns: 26% 1fr;
-    grid-template-rows: 1fr auto;
-    gap: 8px;
-    padding: 22px 10px 10px;
-    position: relative;
-    font-size: 8px;
-    color: #ddd;
-    overflow: hidden;
+      0 20px 60px rgba(0, 0, 0, 0.6);
   }
-  .app::before {
-    content: "ViceTune";
-    position: absolute;
-    top: 6px;
-    left: 12px;
-    font-size: 7px;
-    font-weight: 600;
-    color: #aaa;
+
+  /* Screenshots */
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .gallery figure {
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--glass);
+    padding: 8px 8px 12px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
   }
-  .dots { position: absolute; top: 7px; right: 10px; display: flex; gap: 4px; }
-  .dots i { width: 6px; height: 6px; border-radius: 50%; background: #f5b83d; }
-  .dots i:nth-child(2) { background: #3fcf6b; }
-  .dots i:nth-child(3) { background: #ff5f57; }
-  .side {
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    padding: 9px 7px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .side b { font-size: 10px; margin-bottom: 3px; }
-  .side span { display: flex; align-items: center; gap: 5px; color: #bbb; padding: 3px 4px; border-radius: 5px; }
-  .side span::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); }
-  .side span.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
-  .side small { margin-top: 6px; font-size: 6px; letter-spacing: 0.08em; color: #888; }
-  .main { overflow: hidden; display: flex; flex-direction: column; gap: 7px; padding: 0 4px; }
-  .search { height: 15px; width: 55%; margin: 0 auto; border-radius: 999px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); }
-  .main h4 { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
-  .chips { display: flex; gap: 3px; }
-  .chips em { font-style: normal; font-size: 6px; font-weight: 600; padding: 3px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
-  .chips em:first-child { background: #ece9ff; color: #222; }
-  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-  .quick div { display: flex; align-items: center; gap: 5px; height: 22px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); padding-right: 5px; overflow: hidden; }
-  .quick div i { width: 22px; height: 22px; flex: none; }
-  .quick div::after { content: ""; margin-left: auto; width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); }
-  .main h5 { font-size: 9px; font-weight: 700; margin-top: 2px; }
-  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-  .row i { aspect-ratio: 1; border-radius: 6px; }
-  .player {
-    grid-column: 1 / -1;
-    height: 28px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 8px;
-  }
-  .player i.art { width: 18px; height: 18px; border-radius: 4px; }
-  .player .bar { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff 40%, rgba(255, 255, 255, 0.2) 40%); max-width: 40%; margin: 0 auto; }
-  .player .play { width: 13px; height: 13px; border-radius: 50%; background: #fff; }
+  .gallery figure:hover { border-color: rgba(160, 145, 255, 0.35); transform: translateY(-2px); }
+  .gallery img { display: block; width: 100%; height: auto; border-radius: 9px; }
+  .gallery figcaption { margin: 10px 4px 0; font-size: 13.5px; font-weight: 600; }
+  .gallery figcaption span { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--muted); }
 
   /* Covers: abstract art, drawn in CSS */
   .c1 { background: radial-gradient(circle at 30% 30%, #ff5aa5, transparent 55%), linear-gradient(135deg, #5b2bff, #1c0f4a); }
@@ -272,6 +221,7 @@
     .links { display: none; }
     .hero { grid-template-columns: 1fr; padding-top: 50px; }
     .features { grid-template-columns: repeat(2, 1fr); }
+    .gallery { grid-template-columns: 1fr; }
     .shelf { grid-auto-columns: 42%; }
     footer { grid-template-columns: 1fr; }
     footer .right { justify-self: start; text-align: left; }
@@ -316,39 +266,8 @@
         <p class="fine">Free forever · Windows 10 and 11 · Updates itself</p>
       </div>
 
-      <div class="stage" aria-hidden="true">
-        <div class="app">
-          <div class="dots"><i></i><i></i><i></i></div>
-          <aside class="side">
-            <b>Library</b>
-            <span class="on">Home</span>
-            <span>Search</span>
-            <span>Your Library</span>
-            <span>Liked Songs</span>
-            <span>Recents</span>
-            <span>Local Files</span>
-            <small>SAVED</small>
-            <span>Night Drive</span>
-            <span>Focus</span>
-          </aside>
-          <div class="main">
-            <div class="search"></div>
-            <h4>Good evening <span class="chips"><em>All</em><em>Music</em><em>Podcasts</em></span></h4>
-            <div class="quick">
-              <div><i class="c1"></i>Liked Songs</div>
-              <div><i class="c2"></i>Release Radar</div>
-              <div><i class="c6"></i>Night Drive</div>
-              <div><i class="c5"></i>Daily Mix 1</div>
-              <div><i class="c7"></i>Focus Flow</div>
-              <div><i class="c8"></i>Spotify DJ</div>
-            </div>
-            <h5>It's New Music Friday!</h5>
-            <div class="row"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i><i class="c6"></i></div>
-            <h5>Recents</h5>
-            <div class="row"><i class="c7"></i><i class="c3"></i><i class="c8"></i><i class="c2"></i><i class="c6"></i><i class="c5"></i></div>
-          </div>
-          <div class="player"><i class="art c7"></i>Liked Songs<span class="play"></span><span class="bar"></span></div>
-        </div>
+      <div class="stage">
+        <img class="shot" src="screenshots/home.png" width="1340" height="844" alt="ViceTune's home screen">
       </div>
     </section>
 
@@ -373,6 +292,15 @@
         <p>Beautifully frosted UI with ambient album-art glow.</p>
         <div class="art glass"></div>
       </article>
+    </section>
+
+    <section id="screenshots">
+      <div class="section-head"><h2>See ViceTune in Action</h2></div>
+      <div class="gallery">
+        <figure><a href="screenshots/home.png"><img src="screenshots/home.png" width="1340" height="844" loading="lazy" alt="ViceTune's home screen with New Music Friday and Recents"></a><figcaption>Home<span>Your mixes, new releases and recents at a glance.</span></figcaption></figure>
+        <figure><a href="screenshots/artist.png"><img src="screenshots/artist.png" width="1340" height="844" loading="lazy" alt="An artist page in ViceTune"></a><figcaption>Artist pages<span>Popular tracks, plays, followers and verified badges.</span></figcaption></figure>
+        <figure><a href="screenshots/equalizer.png"><img src="screenshots/equalizer.png" width="1340" height="844" loading="lazy" alt="ViceTune's equalizer with live spectrum"></a><figcaption>Equalizer<span>6 or 12 bands, presets, live spectrum and effects.</span></figcaption></figure>
+      </div>
     </section>
 
     <section id="discover">

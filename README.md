@@ -34,12 +34,12 @@ ViceTune is not affiliated with Spotify AB. Playback, login, catalog, caching, a
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/don-toliver.png" alt="Artist page — Don Toliver">
+      <img src="docs/screenshots/artist.png" alt="Artist page — Emil Stabil">
       <br>
       <sub><b>Artist pages</b> — top tracks, albums, singles, bio and verified badges</sub>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/equalizer.png" alt="Equalizer — 6-band Basic mode with Underwater effect">
+      <img src="docs/screenshots/equalizer.png" alt="Equalizer — 6-band Basic mode with the Dance preset">
       <br>
       <sub><b>Equalizer &amp; effects</b> — 6/12 bands, presets, auto preamp, limiter, spectrum and effects</sub>
     </td>
