@@ -491,7 +491,7 @@ mod imp {
     }
 
     fn publish(items: &[(String, String)], category: &str) -> windows::core::Result<()> {
-        let exe = std::env::current_exe().map_err(|_| windows::core::Error::from_win32())?;
+        let exe = std::env::current_exe().map_err(|_| windows::core::Error::empty())?;
         let exe = HSTRING::from(exe.as_os_str());
         unsafe {
             let list: ICustomDestinationList =
