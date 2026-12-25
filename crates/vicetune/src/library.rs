@@ -820,6 +820,7 @@ impl Desk {
         if self.setting_switch(ui, tr("Blurred artwork"), !self.extra.plain) {
             self.extra.plain ^= true
         }
+        self.glass_settings(ui);
         let b = self.setting(ui, tr("Frame rate limit"));
         let mut limit = match self.extra.fps_limit {
             FpsLimit::Fps60 => 0,
@@ -1066,7 +1067,7 @@ impl Desk {
         heading(ui, tr("Keyboard shortcuts"));
         shortcuts(ui);
     }
-    fn setting(&self, ui: &mut Ui, label: &str) -> Rect {
+    pub(crate) fn setting(&self, ui: &mut Ui, label: &str) -> Rect {
         let a = row(ui, 48.);
         let w = a.width();
         let size = (w * 0.47).min(266.);

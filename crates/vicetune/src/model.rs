@@ -361,6 +361,16 @@ pub struct Extras {
     pub eq_name: Option<String>,
     #[serde(default)]
     pub playlist_sort: HashMap<String, PlaylistSortSetting>,
+    /// Colour of the glass: none for clear glass, [`GLASS_COVER`] to follow
+    /// the cover.
+    #[serde(default)]
+    pub glass_color: Option<u32>,
+    /// How strongly the glass is coloured, 0 to 1.
+    #[serde(default)]
+    pub glass_strength: Option<f32>,
+    /// How frosted the glass is, from 0 (see right through) to 1 (solid).
+    #[serde(default)]
+    pub glass_frost: Option<f32>,
     /// Ink swirling behind the interface, tinted by the cover.
     #[serde(default)]
     pub fluid: bool,
@@ -439,6 +449,10 @@ pub struct View {
     pub mini: Option<crate::mini::Restore>,
     /// Open (`true`) or close the mini player at the next frame.
     pub mini_wanted: Option<bool>,
+    /// A glass slider moved and is not saved yet.
+    pub glass_unsaved: bool,
+    /// A glass slider is held this frame.
+    pub glass_held: bool,
     /// The fluid background, when it is on.
     pub fluid: crate::fluid::Fluid,
     /// A drag started on the mini player's strip.

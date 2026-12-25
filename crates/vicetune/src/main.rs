@@ -10,6 +10,7 @@ mod i18n;
 mod instance;
 mod media;
 mod fluid;
+mod glass;
 mod mini;
 mod taskbar;
 mod model;
@@ -424,6 +425,7 @@ impl App for ViceTune {
         self.css.poll();
         css::apply_to_context(ctx, ACCENT);
         if let Some(d) = self.desk.as_mut() {
+            d.apply_glass(ctx);
             d.tick(ctx);
             if d.mini() {
                 d.mini_view(ctx, self.glow.unwrap());
