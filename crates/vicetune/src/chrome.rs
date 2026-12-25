@@ -64,7 +64,7 @@ unsafe extern "system" fn test_frame(
     if msg == WM_NCDESTROY {
         let _ = RemoveWindowSubclass(hwnd, Some(test_frame), id);
     }
-    if msg == WM_NCHITTEST {
+    if msg == WM_NCHITTEST && !crate::mini::ACTIVE.load(std::sync::atomic::Ordering::Relaxed) {
         let mut r = RECT::default();
         if GetWindowRect(hwnd, &mut r).is_ok() {
             let scale = GetDpiForWindow(hwnd).max(96) as f32 / 96.;
@@ -88,7 +88,7 @@ unsafe extern "system" fn test_frame(
                     return LRESULT(code as isize);
                 }
             }
-            if y < 36. && x < w - 105. {
+            if y < 36. && x < w - 138. {
                 return LRESULT(HTCAPTION as isize);
             }
         }
@@ -114,6 +114,10 @@ pub fn controls(ctx: &mut Context, w: &Window) {
         Weight::Bold,
         WHITE,
     );
+    let mini = rect(a.right() - 134., 7., 26., 26.);
+    if icon(&mut ui, "mini-open", mini, Icon::Window, tr("Mini player"), false) {
+        crate::mini::request();
+    }
     for (n, (col, label, i)) in [
         (0xffc457, "Minimize window", Icon::Minus),
         (0x58dc8e, "Maximize window", Icon::Expand),

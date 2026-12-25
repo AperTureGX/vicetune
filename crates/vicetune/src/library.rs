@@ -860,6 +860,16 @@ impl Desk {
                 tr("Keep ViceTune in the tray when the window is closed. Turn off to quit immediately."),
             );
         }
+        if cfg!(windows) {
+            if self.setting_switch(ui, tr("Song notifications"), !self.extra.no_song_notice) {
+                self.extra.no_song_notice ^= true;
+                self.save();
+            }
+            para(
+                ui,
+                tr("A quiet notification with the cover and the song when a new song starts while ViceTune is in the background."),
+            );
+        }
         if self.setting_switch(ui, tr("Reduce motion"), self.extra.reduce) {
             self.extra.reduce ^= true
         }

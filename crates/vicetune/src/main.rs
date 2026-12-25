@@ -9,6 +9,8 @@ mod equalizer;
 mod i18n;
 mod instance;
 mod media;
+mod mini;
+mod taskbar;
 mod model;
 mod stage;
 mod verse;
@@ -108,6 +110,16 @@ impl ViceTune {
                     if let Some(d) = self.desk.as_mut() {
                         d.skip(-1)
                     }
+                }
+            }
+        }
+        if let Some(d) = self.desk.as_mut() {
+            while let Some(action) = taskbar::next() {
+                match action {
+                    taskbar::Action::Toggle => d.toggle(),
+                    taskbar::Action::Next => d.skip(1),
+                    taskbar::Action::Previous => d.skip(-1),
+                    taskbar::Action::Play(uri) => d.v.jump_play = Some(uri),
                 }
             }
         }
@@ -346,6 +358,7 @@ impl App for ViceTune {
             d.sleep_poll(None);
             d.sync_discord();
             d.sync_tray();
+            d.taskbar_sync(self.window.as_deref());
         }
     }
     fn frame_limit(&self) -> Option<Duration> {
@@ -360,6 +373,7 @@ impl App for ViceTune {
     fn host_window(&mut self, w: Arc<Window>) {
         chrome::native_frame(&w, true);
         tray::init(w.clone());
+        taskbar::init(&w);
         tray::set_visible(true);
         self.css.set_window(w.clone());
         self.window = Some(w)
@@ -410,7 +424,11 @@ impl App for ViceTune {
         css::apply_to_context(ctx, ACCENT);
         if let Some(d) = self.desk.as_mut() {
             d.tick(ctx);
-            d.shell(ctx, self.glow.unwrap());
+            if d.mini() {
+                d.mini_view(ctx, self.glow.unwrap());
+            } else {
+                d.shell(ctx, self.glow.unwrap());
+            }
             d.windows(self.window.as_deref());
             if d.v.logout {
                 if std::fs::write(signed_out(), b"").is_ok() && login::logout().is_ok() {
@@ -428,7 +446,9 @@ impl App for ViceTune {
             self.login_screen(ctx)
         }
         if let Some(w) = &self.window {
-            chrome::controls(ctx, w)
+            if !self.desk.as_ref().is_some_and(Desk::mini) {
+                chrome::controls(ctx, w)
+            }
         }
     }
     fn file_dropped(&mut self, _: &mut Context, p: &std::path::Path) {
@@ -467,6 +487,12 @@ fn run_app() -> Result<(), String> {
     #[cfg(windows)]
     if let Some(result) = setup::startup() {
         return result;
+    }
+    // A playlist picked in the jump list goes to the ViceTune already open.
+    if let Some(uri) = taskbar::play_argument() {
+        if taskbar::forward(&uri) {
+            return Ok(());
+        }
     }
     let handoff = std::env::args_os()
         .skip(1)
