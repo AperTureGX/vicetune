@@ -535,6 +535,51 @@ fn report_startup_error(error: &str) {
     eprintln!("ViceTune couldn’t start: {error}");
 }
 
+/// The earlier ViceTune (1.0.x) installs this one through its update helper,
+/// which relaunches ViceTune with `--update-receipt <folder>/handoff.json`
+/// and then waits up to a minute for a file named `started` in that same
+/// folder. If it never appears, the helper decides the update failed and
+/// puts the earlier ViceTune back. So the very first thing ViceTune does is
+/// write it, holding its version, as the earlier ViceTune would have.
+fn acknowledge_update() {
+    let mut args = std::env::args_os().skip(1);
+    let mut job = None;
+    while let Some(arg) = args.next() {
+        let text = arg.to_string_lossy();
+        if text == "--update-receipt" {
+            job = args.next().map(std::path::PathBuf::from);
+        } else if let Some(value) = text.strip_prefix("--update-receipt=") {
+            job = Some(std::path::PathBuf::from(value));
+        }
+    }
+    let Some(job) = job else { return };
+    if let Some(started) = update_started_file(&job) {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(started)
+        {
+            use std::io::Write;
+            let _ = file.write_all(env!("CARGO_PKG_VERSION").as_bytes());
+        }
+    }
+}
+
+/// `started` beside the helper's `handoff.json`, but only in one of the
+/// earlier ViceTune's update folders (`.vicetune-update-<16 hex digits>`).
+fn update_started_file(job: &std::path::Path) -> Option<std::path::PathBuf> {
+    if job.file_name()? != "handoff.json" {
+        return None;
+    }
+    let folder = job.parent()?;
+    let name = folder.file_name()?.to_str()?;
+    let digits = name.strip_prefix(".vicetune-update-")?;
+    if digits.len() != 16 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    folder.is_dir().then(|| folder.join("started"))
+}
+
 fn main() {
     // The updater of the ViceTune before this one checks that what it
     // downloaded is ViceTune by asking for its version.
@@ -542,6 +587,7 @@ fn main() {
         println!("vicetune {}", env!("CARGO_PKG_VERSION"));
         return;
     }
+    acknowledge_update();
     native::tune_allocator();
     let _ = i18n::init_for_launch();
     if let Err(error) = run_app() {
