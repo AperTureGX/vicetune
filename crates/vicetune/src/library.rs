@@ -1035,10 +1035,6 @@ impl Desk {
         }
         ui.space(4.);
         para(ui, tr("ViceTune is independent of Spotify AB."));
-        // ViceTune is Rustify under another name; its MIT licence asks for
-        // the credit.
-        para(ui, tr("ViceTune is built on Rustify by Davidonchik and the Rustify contributors, MIT licence."));
-        ui.hyperlink(tr("Rustify on GitHub"), "https://github.com/Davidonchik/rustify");
         para(
             ui,
             tr("PlayPlay resources by SpotiRip-Lossless, CC BY-NC-SA 4.0."),
