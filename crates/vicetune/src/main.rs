@@ -9,6 +9,7 @@ mod equalizer;
 mod i18n;
 mod instance;
 mod media;
+mod fluid;
 mod mini;
 mod taskbar;
 mod model;

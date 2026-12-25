@@ -119,6 +119,7 @@ impl Desk {
             g,
             color,
         );
+        self.fluid_background(ctx, track.as_ref().and(Some(color)));
         let id = Id::new("mini");
         let layer = ctx.layer(id, Order::Bar);
         let mut ui = Ui::new(ctx, layer, id, a);

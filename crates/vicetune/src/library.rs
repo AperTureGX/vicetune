@@ -192,7 +192,9 @@ impl Desk {
                     if item.kind == Folder {
                         self.go(Route::Library(u.into()))
                     } else {
-                        self.open(ui.ctx, u)
+                        let cover = sub(b, 9., 8., 53., 53.);
+                        let art = item.art.clone();
+                        self.open_flying(ui.ctx, u, &art, item.kind == Artist, ic, cover)
                     }
                 }
             } else {
@@ -860,6 +862,14 @@ impl Desk {
                 tr("Keep ViceTune in the tray when the window is closed. Turn off to quit immediately."),
             );
         }
+        if self.setting_switch(ui, tr("Fluid background"), self.extra.fluid) {
+            self.extra.fluid ^= true;
+            self.save();
+        }
+        para(
+            ui,
+            tr("Ink that swirls slowly behind ViceTune, in the colours of the cover. Uses a little more power."),
+        );
         if cfg!(windows) {
             if self.setting_switch(ui, tr("Song notifications"), !self.extra.no_song_notice) {
                 self.extra.no_song_notice ^= true;

@@ -173,6 +173,7 @@ impl Desk {
             g,
             hint.or(color).unwrap_or(0x9a60ac),
         );
+        self.fluid_background(ctx, color.or(hint));
         let top = if self.v.fullscreen { 12. } else { 42. };
         let compact_target = w < 1010. || self.extra.compact;
         let fold = ctx
@@ -957,7 +958,21 @@ impl Desk {
                                 } else {
                                     Route::link(&item.uri)
                                 };
-                                if let Some(route) = route {
+                                let round = item.kind == LibraryKind::Artist;
+                                let flew = !self.extra.reduce
+                                    && item.kind != LibraryKind::Folder
+                                    && route.as_ref().is_some_and(|route| {
+                                        self.morph_open_overlay(
+                                            route.clone(),
+                                            item.art.clone(),
+                                            round,
+                                            Icon::Music,
+                                            cover,
+                                        )
+                                    });
+                                if flew {
+                                    self.v.side_index = 6;
+                                } else if let Some(route) = route {
                                     self.navigate_side(route, 6);
                                 } else {
                                     self.open(ui.ctx, &item.uri)

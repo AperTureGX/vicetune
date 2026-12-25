@@ -695,7 +695,9 @@ impl Desk {
                         self.play_route(ui.ctx, Route::item(&item.uri))
                     }
                     if r.clicked() {
-                        self.open(ui.ctx, &item.uri)
+                        let cover = sub(a, 6., 6., 51., 51.);
+                        let round = item.kind == EntityKind::Artist;
+                        self.open_flying(ui.ctx, &item.uri, &item.art, round, Icon::Music, cover)
                     }
                     if r.secondary_clicked {
                         self.popup(ui.ctx, menu)
@@ -1361,6 +1363,24 @@ impl Desk {
         self.v.next_transition = Some(Transition::Morph);
         self.go(route);
         true
+    }
+    /// Opens `uri` with its cover flying from `from` to the page's header,
+    /// or plainly where no cover can fly (an artist link, the same page).
+    pub(crate) fn open_flying(
+        &mut self,
+        ctx: &mut Context,
+        uri: &str,
+        art: &ImageSet,
+        round: bool,
+        fallback: Icon,
+        from: Rect,
+    ) {
+        let flew = !self.extra.reduce
+            && Route::link(uri)
+                .is_some_and(|route| self.morph_open(route, art.clone(), round, fallback, from));
+        if !flew {
+            self.open(ctx, uri)
+        }
     }
     fn morph_card(&mut self, _ctx: &mut Context, c: &Card, cover: Rect, fallback: Icon) -> bool {
         if c.track.is_some() {

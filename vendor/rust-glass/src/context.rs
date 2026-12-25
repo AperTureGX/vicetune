@@ -249,6 +249,9 @@ pub(crate) struct ImageUpload {
     pub h: u32,
     pub rgba: Vec<u8>,
     pub nv12: Option<std::sync::Arc<Vec<u8>>>,
+    /// Replaces the pixels of an image streamed with
+    /// [`Context::stream_image`], without smaller versions.
+    pub stream: bool,
 }
 
 /// The state of one window. Every widget reads and writes it.
@@ -1271,7 +1274,21 @@ impl Context {
     pub fn add_image(&mut self, width: u32, height: u32, rgba: Vec<u8>) -> ImageId {
         let id = ImageId(self.next_image);
         self.next_image += 1;
-        self.uploads.push(ImageUpload { id, w: width, h: height, rgba, nv12: None });
+        self.uploads.push(ImageUpload { id, w: width, h: height, rgba, nv12: None, stream: false });
+        id
+    }
+
+    /// Streams an RGBA image that changes every frame, such as an animated
+    /// background: the first call (with `reuse` None) adds it, later calls
+    /// pass its id back and replace its pixels in place. It has no smaller
+    /// versions, so draw it at its size or larger.
+    pub fn stream_image(&mut self, reuse: Option<ImageId>, width: u32, height: u32, rgba: Vec<u8>) -> ImageId {
+        let id = reuse.unwrap_or_else(|| {
+            self.next_image += 1;
+            ImageId(self.next_image - 1)
+        });
+        self.uploads.push(ImageUpload { id, w: width, h: height, rgba, nv12: None, stream: true });
+        self.repaint = true;
         id
     }
 
@@ -1287,7 +1304,7 @@ impl Context {
             self.next_image += 1;
             ImageId(self.next_image - 1)
         });
-        self.uploads.push(ImageUpload { id, w: pitch, h: rows + rows/2, rgba: Vec::new(), nv12: Some(data) });
+        self.uploads.push(ImageUpload { id, w: pitch, h: rows + rows/2, rgba: Vec::new(), nv12: Some(data), stream: false });
         Some(id)
     }
 

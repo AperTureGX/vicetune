@@ -24,6 +24,9 @@ pub(crate) struct Raster {
 impl Raster {
     pub fn upload(&mut self, ctx: &mut Context) {
         for u in ctx.uploads.drain(..) {
+            if self.background.as_ref().is_some_and(|c| c.0 == u.id.0) {
+                self.background = None
+            }
             self.images.insert(
                 u.id.0,
                 Texture {

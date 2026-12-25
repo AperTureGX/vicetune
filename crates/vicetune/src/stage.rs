@@ -434,6 +434,8 @@ impl Desk {
                 dj::artwork(ui, cb, &self.audio);
             } else if (fx.sx - 1.).abs() > 0.001 || fx.shade > 0.001 {
                 self.cover_squashed(ui, cb, &song.art, false, Icon::Music, 1., fx.shade);
+            } else if interactive && !old {
+                self.cover_tilt(ui, cb, &song.art, Icon::Music);
             } else {
                 self.cover(ui, cb, &song.art, false, Icon::Music);
             }

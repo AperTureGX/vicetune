@@ -361,6 +361,9 @@ pub struct Extras {
     pub eq_name: Option<String>,
     #[serde(default)]
     pub playlist_sort: HashMap<String, PlaylistSortSetting>,
+    /// Ink swirling behind the interface, tinted by the cover.
+    #[serde(default)]
+    pub fluid: bool,
     /// No Windows notification when a new song starts in the background.
     #[serde(default)]
     pub no_song_notice: bool,
@@ -436,6 +439,8 @@ pub struct View {
     pub mini: Option<crate::mini::Restore>,
     /// Open (`true`) or close the mini player at the next frame.
     pub mini_wanted: Option<bool>,
+    /// The fluid background, when it is on.
+    pub fluid: crate::fluid::Fluid,
     /// A drag started on the mini player's strip.
     pub mini_drag: bool,
     /// Where the mini player was last, to open it there again.

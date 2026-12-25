@@ -1172,6 +1172,10 @@ impl Renderer {
     }
 
     pub(crate) fn upload_image(&mut self, u: crate::context::ImageUpload) {
+        if u.stream {
+            self.stream_image(u.id.0, u.w, u.h, &u.rgba);
+            return;
+        }
         let Some(data) = u.nv12 else {
             let id = self.add_image(u.w, u.h, &u.rgba);
             debug_assert_eq!(id, u.id);
@@ -1203,6 +1207,40 @@ impl Renderer {
         }
         self.write_texture(&self.images[&id].0, 0, 0, 0, w, h, 1, &data);
         // Pixel content changed under the same ID, including behind the glass.
+        self.damage.valid = false;
+    }
+
+    /// Replaces a streamed image's pixels, making its texture when it is new
+    /// or its size changed.
+    fn stream_image(&mut self, id: u32, w: u32, h: u32, rgba: &[u8]) {
+        if rgba.len() != (w * h * 4) as usize || w == 0 || h == 0 {
+            return;
+        }
+        if id >= self.next_image {
+            self.next_image = id + 1;
+        }
+        if !self.images.get(&id).is_some_and(|(t, _)| t.width() == w && t.height() == h && t.mip_level_count() == 1) {
+            let t = self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("streamed image"),
+                size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("streamed image"),
+                layout: &self.image_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&t.create_view(&Default::default())),
+                }],
+            });
+            self.images.insert(id, (t, group));
+        }
+        self.write_texture(&self.images[&id].0, 0, 0, 0, w, h, 4, rgba);
         self.damage.valid = false;
     }
 

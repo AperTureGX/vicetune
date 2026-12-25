@@ -981,6 +981,52 @@ impl Art {
     }
 }
 impl Desk {
+    /// The cover as a record sleeve in your hand: it leans towards the
+    /// pointer, its shadow falls away from it and light glints across the
+    /// side the pointer is on. Still with Reduce motion.
+    pub fn cover_tilt(&mut self, ui: &mut Ui, a: Rect, art: &ImageSet, fallback: Icon) {
+        let zone = a.expand(a.width() * 0.35);
+        let clip = ui.clip;
+        let target = ui
+            .ctx
+            .input
+            .pointer
+            .filter(|p| !self.extra.reduce && zone.contains(*p) && clip.contains(*p))
+            .map(|p| {
+                vec2(
+                    ((p.x - a.center().x) / (a.width() * 0.5)).clamp(-1., 1.),
+                    ((p.y - a.center().y) / (a.height() * 0.5)).clamp(-1., 1.),
+                )
+            })
+            .unwrap_or(vec2(0., 0.));
+        let spring = ui
+            .ctx
+            .animate_vec2(ui.make_id("cover-tilt"), target, Tuning::new(0.42, 0.82));
+        let t = vec2(spring.x.value, spring.y.value);
+        let lean = (t.x * t.x + t.y * t.y).sqrt().min(1.);
+        // Leaning shortens the sleeve along the axis it turns about.
+        let b = Rect::from_center_size(
+            a.center() + vec2(t.x * 6., t.y * 6.),
+            vec2(a.width() * (1. - t.x.abs() * 0.035), a.height() * (1. - t.y.abs() * 0.035)),
+        );
+        let corner = Corner::Radius((b.width() * 0.17).min(42.));
+        if lean > 0.01 {
+            ui.painter().shadow(
+                b.translate(vec2(-t.x * 16., 14. - t.y * 10.)),
+                corner,
+                38.,
+                Color::black(0.32 * lean),
+            );
+        }
+        self.cover(ui, b, art, false, fallback);
+        if lean > 0.01 {
+            let mut p = ui.painter();
+            let towards = vec2(-t.x / lean.max(1e-3), -t.y / lean.max(1e-3));
+            p.gradient(b, corner, Color::white(0.22 * lean), Color::white(0.), towards);
+            p.stroke(b, corner, 1., Color::white(0.10 + 0.14 * lean));
+        }
+    }
+
     pub fn cover(&mut self, ui: &mut Ui, a: Rect, art: &ImageSet, round: bool, fallback: Icon) {
         self.cover_ex(ui, a, art, round, fallback, false, 1., 0.)
     }
