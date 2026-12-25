@@ -180,9 +180,10 @@ impl Palette {
             text: Color32::from_rgb(242, 242, 246),
             secondary: Color32::from_rgb(158, 158, 170),
             dim: Color32::from_rgb(98, 98, 110),
-            accent: Color32::from_rgb(236, 236, 241),
-            accent_hover: Color32::WHITE,
-            on_accent: Color32::from_rgb(10, 10, 14),
+            // Apple Music's red.
+            accent: Color32::from_rgb(250, 45, 72),
+            accent_hover: Color32::from_rgb(255, 82, 104),
+            on_accent: Color32::WHITE,
             danger: Color32::from_rgb(0xf5, 0x71, 0x7f),
             warning: Color32::from_rgb(0xf2, 0xb8, 0x5c),
             overlay: glass(16, 16, 24, 238),
@@ -1138,7 +1139,9 @@ pub fn link(
 }
 
 pub fn section_title(ui: &mut egui::Ui, palette: &Palette, label: &str) -> Response {
-    text(ui, label, bold(17.0), palette.text)
+    // Apple Music's shelves: bigger, bolder headings.
+    let size = if palette.glass { 21.0 } else { 17.0 };
+    text(ui, label, bold(size), palette.text)
 }
 
 pub fn subtle(ui: &mut egui::Ui, palette: &Palette, label: &str) -> Response {

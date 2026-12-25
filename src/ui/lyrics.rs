@@ -728,6 +728,13 @@ fn background(app: &mut App, ui: &mut egui::Ui, rect: Rect) {
     if milkdrop_backdrop(app, ui, rect) {
         return;
     }
+    // The Apple Music look: the full-screen player swims in the liquid ink
+    // of the cover's colours, a little brighter than behind the pages.
+    if app.settings.glass && app.settings.background == crate::settings::Backdrop::Liquid {
+        let strength = app.settings.backdrop_strength.clamp(0.25, 2.0) * 1.3;
+        app.liquid.paint(ui.painter(), rect, strength);
+        return;
+    }
     let art = app
         .now_playing()
         .and_then(|now| preferred_backdrop_art(now.art_small, now.art_url));

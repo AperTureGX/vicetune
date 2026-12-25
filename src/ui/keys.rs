@@ -218,6 +218,8 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             app.actions.push(Action::CloseDialog);
         } else if app.show_devices {
             app.show_devices = false;
+        } else if app.playlist_selection.is_some() {
+            app.actions.push(Action::SelectPlaylists(false));
         } else if app.extra_view.is_some() {
             app.extra_view = None;
         } else if app.lyrics_fullscreen.is_some() {

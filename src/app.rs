@@ -228,6 +228,9 @@ struct PlaylistDetailChanges {
     kept_description: bool,
 }
 
+/// Spotify's own DJ, as its apps open it.
+const SPOTIFY_DJ: &str = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq";
+
 /// A job that needs all the Liked Songs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LikedJob {
@@ -586,6 +589,10 @@ pub struct App {
     crackle_due: Option<(String, Instant)>,
     /// Whether the last way around was the keyboard, for focus rings.
     pub keyboard_nav: bool,
+    /// The playlists ticked in the library, while choosing several.
+    pub playlist_selection: Option<std::collections::BTreeSet<String>>,
+    /// When Spotify DJ was asked for, to tell whether it started.
+    spotify_dj_asked: Option<Instant>,
     /// Whether the tour has been offered this run.
     pub welcome_offered: bool,
     jam_checked: Option<Instant>,
@@ -1394,6 +1401,8 @@ impl App {
             mood_pending: None,
             crackle_due: None,
             keyboard_nav: false,
+            playlist_selection: None,
+            spotify_dj_asked: None,
             welcome_offered: false,
             jam_checked: None,
             weather_input: String::new(),
@@ -6047,6 +6056,7 @@ impl App {
         self.update_achievements(now.as_ref().is_some_and(|now| now.playing));
         self.update_endless(now.as_ref());
         self.update_jam();
+        self.check_spotify_dj();
         self.update_sfx(now.as_ref());
         self.update_discovery();
         if sounding && !crate::motion::reduced(ctx) && !saving {
@@ -6173,6 +6183,28 @@ impl App {
                 self.toast(format!("Playing {name}: {} songs.", uris.len()));
                 self.actions.push(Action::PlayUris { uris, index: 0 });
             }
+        }
+    }
+
+    /// Whether Spotify DJ is what's playing.
+    pub fn spotify_dj_playing(&self) -> bool {
+        self.playing_context_uri().as_deref() == Some(SPOTIFY_DJ)
+    }
+
+    /// A few seconds after asking for Spotify DJ: if it isn't playing,
+    /// Spotify kept it to its own apps, and the listener is told so.
+    fn check_spotify_dj(&mut self) {
+        let Some(asked) = self.spotify_dj_asked else { return };
+        if self.spotify_dj_playing() {
+            self.spotify_dj_asked = None;
+            return;
+        }
+        if asked.elapsed() > Duration::from_secs(10) {
+            self.spotify_dj_asked = None;
+            self.toast_error(
+                "Spotify didn't let ViceTune start its DJ; Spotify keeps it to its own apps for now. \
+                 ViceTune's own stations have DJs too: try Radio.",
+            );
         }
     }
 
@@ -14648,6 +14680,39 @@ impl App {
                     });
                 }
             }
+            Action::DeletePlaylists(ids) => {
+                self.dialog = None;
+                self.playlist_selection = None;
+                let count = ids.len();
+                for id in ids {
+                    self.apply(Action::DeletePlaylist(id), ctx);
+                }
+                self.toast(if count == 1 {
+                    "Removed 1 playlist.".to_owned()
+                } else {
+                    format!("Removed {count} playlists.")
+                });
+            }
+            Action::PlaySpotifyDj => {
+                self.spotify_dj_asked = Some(Instant::now());
+                self.toast("Starting Spotify DJ…");
+                self.apply(
+                    Action::PlayContext { uri: SPOTIFY_DJ.into(), offset_uri: None, offset_index: None },
+                    ctx,
+                );
+            }
+            Action::SelectPlaylists(on) => {
+                self.playlist_selection = on.then(Default::default);
+            }
+            Action::TickPlaylist(id) => {
+                let selection = self.playlist_selection.get_or_insert_with(Default::default);
+                if !selection.remove(&id) {
+                    selection.insert(id);
+                }
+            }
+            Action::TickAllPlaylists(ids) => {
+                self.playlist_selection = Some(ids.into_iter().collect());
+            }
             Action::DeletePlaylist(id) => {
                 self.dialog = None;
                 let uri = format!("spotify:playlist:{id}");
@@ -19643,6 +19708,26 @@ mod tests {
         });
         assert_eq!(listed_playlists(&app), playlist_ids(&["x"]));
         assert_eq!(app.library.playlists_retry_at, None);
+    }
+
+    /// Choosing several playlists ticks and unticks them, and removing
+    /// them takes them all out of the library and ends the choosing.
+    #[test]
+    fn several_playlists_are_removed_at_once() {
+        let mut app = listener_app();
+        let ctx = egui::Context::default();
+        app.receive_account_caches("alice", 7, cached_playlists(&["a", "b", "c"]), None);
+        app.apply(Action::SelectPlaylists(true), &ctx);
+        app.apply(Action::TickPlaylist("a".into()), &ctx);
+        app.apply(Action::TickPlaylist("b".into()), &ctx);
+        app.apply(Action::TickPlaylist("b".into()), &ctx);
+        app.apply(Action::TickPlaylist("c".into()), &ctx);
+        let ticked: Vec<String> = app.playlist_selection.clone().unwrap().into_iter().collect();
+        assert_eq!(ticked, vec!["a".to_owned(), "c".to_owned()]);
+        app.apply(Action::DeletePlaylists(ticked), &ctx);
+        assert_eq!(listed_playlists(&app), playlist_ids(&["b"]));
+        assert!(app.playlist_selection.is_none());
+        assert_eq!(app.is_saved("spotify:playlist:a"), Some(false));
     }
 
     /// A playlist created or deleted while a reload is on its way stays

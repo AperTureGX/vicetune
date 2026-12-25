@@ -41,7 +41,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     ui.add_space(6.0);
     let greeting = crate::util::greeting(app.locale);
-    theme::text(ui, greeting.as_ref(), theme::bold(30.0), palette.text);
+    // Apple Music opens with a big, bold page title.
+    let title_size = if palette.glass { 34.0 } else { 30.0 };
+    theme::text(ui, greeting.as_ref(), theme::bold(title_size), palette.text);
     ui.add_space(12.0);
     for_you(app, ui);
     quick_access(app, ui);
@@ -145,6 +147,10 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
             if card(ui, vec2(wide, 58.0), egui::Color32::from_rgb(120, 200, 255), &gettext(app.locale, "Rediscover"), line, Icon::Refresh).clicked() {
                 app.actions.push(Action::PlayRediscover);
             }
+            let line = "Spotify's own DJ: songs picked for you, with commentary";
+            if card(ui, vec2(wide, 58.0), app.palette.accent, &gettext(app.locale, "Spotify DJ"), line, Icon::Sparkles).clicked() {
+                app.actions.push(Action::PlaySpotifyDj);
+            }
         }
         if app.is_free_account() {
             let line = "Browse everything free. Playing music here and hosting Jams need Spotify Premium.";
@@ -167,7 +173,7 @@ fn for_you(app: &mut App, ui: &mut egui::Ui) {
         let station = &crate::radio::STATIONS[index];
         (on_air != Some(index), !app.settings.tally.stations.contains(station.name), index)
     });
-    theme::text(ui, gettext(app.locale, "Your stations").as_ref(), theme::bold(18.0), palette.text);
+    theme::section_title(ui, &palette, gettext(app.locale, "Your stations").as_ref());
     ui.add_space(8.0);
     let tile = ((width - 5.0 * 10.0) / 6.0).clamp(120.0, 220.0);
     ui.horizontal_wrapped(|ui| {

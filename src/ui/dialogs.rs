@@ -57,6 +57,54 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 }
                 Dialog::CreatePlaylist { .. } => create_playlist(app, ui),
                 Dialog::EditPlaylist { .. } => edit_playlist(app, ui),
+                Dialog::ConfirmBulkRemove { playlists } => {
+                    let owned = playlists.iter().filter(|(_, _, owned)| *owned).count();
+                    let followed = playlists.len() - owned;
+                    let title = match (owned, followed) {
+                        (1, 0) => gettext(locale, "Delete 1 playlist?").into_owned(),
+                        (n, 0) => gettext(locale, "Delete {count} playlists?").replace("{count}", &n.to_string()),
+                        (0, 1) => gettext(locale, "Unfollow 1 playlist?").into_owned(),
+                        (0, n) => gettext(locale, "Unfollow {count} playlists?").replace("{count}", &n.to_string()),
+                        (o, f) => gettext(locale, "Delete {owned} and unfollow {followed}?")
+                            .replace("{owned}", &o.to_string())
+                            .replace("{followed}", &f.to_string()),
+                    };
+                    theme::text(ui, &title, theme::bold(20.0), palette.text);
+                    ui.add_space(8.0);
+                    let mut body = String::new();
+                    if owned > 0 {
+                        body += &gettext(locale, "Your own playlists are deleted. You can recover them from your Spotify account page for 90 days.");
+                        body += " ";
+                    }
+                    if followed > 0 {
+                        body += &gettext(locale, "Playlists by others leave Your Library; you can follow them again any time.");
+                    }
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(body).font(theme::regular(14.0)).color(palette.secondary)).wrap(),
+                    );
+                    ui.add_space(8.0);
+                    egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
+                        for (_, name, owned) in &playlists {
+                            let mark = if *owned { gettext(locale, "Delete") } else { gettext(locale, "Unfollow") };
+                            theme::text(ui, &format!("{name}  ·  {mark}"), theme::regular(13.0), palette.text);
+                        }
+                    });
+                    ui.add_space(16.0);
+                    buttons(ui, |ui| {
+                        let label = match (owned, followed) {
+                            (_, 0) => gettext(locale, "Delete"),
+                            (0, _) => gettext(locale, "Unfollow"),
+                            _ => gettext(locale, "Delete and unfollow"),
+                        };
+                        if theme::pill_button(ui, &palette, &label, true).clicked() {
+                            let ids = playlists.iter().map(|(id, _, _)| id.clone()).collect();
+                            app.actions.push(Action::DeletePlaylists(ids));
+                        }
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Cancel"), false).clicked() {
+                            app.actions.push(Action::CloseDialog);
+                        }
+                    });
+                }
                 Dialog::ConfirmDeletePlaylist { id, name, owned } => {
                     theme::text(
                         ui,

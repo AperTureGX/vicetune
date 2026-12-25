@@ -19,6 +19,7 @@ pub mod jam;
 pub mod discover;
 pub mod welcome;
 pub mod bubble;
+pub mod top_player;
 mod lyrics;
 pub mod new_releases;
 pub mod player_bar;
@@ -121,7 +122,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         return;
     }
     backdrop(app, ui);
-    player_bar::show(app, ui);
+    if !app.settings.player_top || app.lyrics_fullscreen.is_some() {
+        player_bar::show(app, ui);
+    }
     if app.lyrics_fullscreen.is_some() {
         lyrics::fullscreen(app, ui);
     } else {
@@ -144,7 +147,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     dialogs::show(app, ctx);
     update::show(app, ctx);
     widgets::drag_ghost(ctx, &app.palette, app.locale);
-    toasts(app, ctx, theme::PLAYER_BAR_HEIGHT + 16.0);
+    let toast_room = if app.settings.player_top { 16.0 } else { theme::PLAYER_BAR_HEIGHT + 16.0 };
+    toasts(app, ctx, toast_room);
     caption_buttons(ui, &app.palette, app.locale);
     fastframe_titlebar::resize(ui);
 }
@@ -369,6 +373,9 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             // page casts a shadow under the header instead.
             ui.spacing_mut().scroll.fade.strength = 0.0;
             topbar::show(app, ui);
+            if app.settings.player_top {
+                top_player::show(app, ui);
+            }
             // One banner at a time: a song that will not play matters more
             // than a slow app, which waits its turn.
             if app.dialog.is_none() && page != Page::Settings {

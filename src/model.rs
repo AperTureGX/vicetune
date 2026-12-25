@@ -1095,6 +1095,11 @@ pub enum Dialog {
         /// left untouched on save unless the switch is used.
         public: Option<bool>,
     },
+    /// Delete the account's own playlists and unfollow the others, all at
+    /// once: (id, name, owned) for each.
+    ConfirmBulkRemove {
+        playlists: Vec<(String, String, bool)>,
+    },
     ConfirmDeletePlaylist {
         id: String,
         name: String,
@@ -1287,6 +1292,16 @@ pub enum Action {
         public: Option<bool>,
     },
     DeletePlaylist(String),
+    /// Deletes or unfollows several playlists at once.
+    DeletePlaylists(Vec<String>),
+    /// Starts Spotify's own DJ, where Spotify lets ViceTune play it.
+    PlaySpotifyDj,
+    /// Starts or stops choosing playlists in the library.
+    SelectPlaylists(bool),
+    /// Ticks or unticks a playlist while choosing.
+    TickPlaylist(String),
+    /// Ticks exactly these playlists.
+    TickAllPlaylists(Vec<String>),
     Transfer(String),
     /// Send the account to a receiver found on the local network.
     ActivateReceiver(Box<crate::zeroconf::Receiver>),

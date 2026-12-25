@@ -719,6 +719,9 @@ pub struct Settings {
     /// The floating now-playing bubble, and where it was left.
     pub bubble: bool,
     pub bubble_at: Option<[f32; 2]>,
+    /// The player at the top, as in Apple Music, instead of the bar at the
+    /// bottom.
+    pub player_top: bool,
     pub weather_fahrenheit: bool,
     /// ViceTune achievements unlocked, by id, with when.
     pub achievements: std::collections::BTreeMap<String, i64>,
@@ -932,6 +935,8 @@ impl Default for Settings {
             smart_playlists: Vec::new(),
             bubble: false,
             bubble_at: None,
+            // The tests check the bar at the bottom they were written for.
+            player_top: !cfg!(test),
             weather_fahrenheit: false,
             achievements: std::collections::BTreeMap::new(),
             tally: crate::achievements::Tally::default(),

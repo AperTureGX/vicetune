@@ -272,6 +272,21 @@ fn finish_entry_interaction(
         }
     }
     theme::focus_ring(ui, response);
+    // Choosing playlists: a click ticks one, nothing opens.
+    if let Some(selection) = &app.playlist_selection {
+        if let Page::Playlist(id) = &entry.page {
+            let ticked = selection.contains(id);
+            paint_tick(ui, response.rect, ticked, &app.palette);
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, ticked, &entry.name)
+            });
+            if response.clicked() {
+                app.actions.push(Action::TickPlaylist(id.clone()));
+            }
+        }
+        crate::autoscroll::row(ui, response);
+        return;
+    }
     if response.clicked() && !cover_took_click {
         if let Some((folder_id, _, _)) = &entry.folder {
             app.actions
@@ -1009,6 +1024,9 @@ fn nav_row(
     label: &str,
     active: bool,
 ) -> egui::Response {
+    if palette.glass {
+        return apple_nav_row(ui, palette, icon, label, active);
+    }
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
     if ui.is_rect_visible(rect) {
         let color = if active || response.hovered() {
@@ -1030,6 +1048,33 @@ fn nav_row(
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), active, label)
     });
+    theme::focus_ring(ui, &response);
+    response
+}
+
+/// A navigation row as Apple Music draws it: the icon in the accent
+/// colour, the label in plain text, and a soft rounded highlight on the
+/// page you're on.
+fn apple_nav_row(ui: &mut egui::Ui, palette: &Palette, icon: Icon, label: &str, active: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let row = rect.shrink2(vec2(2.0, 1.0));
+        if active {
+            ui.painter().rect_filled(row, 8.0, palette.surface_active);
+        } else if response.hovered() {
+            ui.painter().rect_filled(row, 8.0, palette.surface_hover);
+        }
+        let icon_rect = Rect::from_center_size(pos2(rect.left() + 20.0, rect.center().y), Vec2::splat(18.0));
+        icon.image(palette.accent, 18.0).paint_at(ui, icon_rect);
+        ui.painter().text(
+            pos2(rect.left() + 40.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            theme::medium(14.0),
+            palette.text,
+        );
+    }
+    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), active, label));
     theme::focus_ring(ui, &response);
     response
 }
@@ -1062,6 +1107,18 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     .clicked()
     {
         app.actions.push(Action::FocusSearch);
+    }
+    // The Apple Music layout's extra rows: the stations and Spotify's DJ.
+    if app.settings.player_top {
+        if nav_row(ui, &palette, Icon::Radio, &gettext(locale, "Radio"), false).clicked() {
+            app.actions.push(Action::ToggleCarRadio);
+        }
+        if nav_row(ui, &palette, Icon::Sparkles, &gettext(locale, "Spotify DJ"), app.spotify_dj_playing())
+            .on_hover_text(gettext(locale, "Spotify's own DJ: songs picked for you, with commentary"))
+            .clicked()
+        {
+            app.actions.push(Action::PlaySpotifyDj);
+        }
     }
     ui.add_space(10.0);
     ui.painter().hline(
@@ -1146,6 +1203,20 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
                 } else {
                     app.library.filter.clear();
                 }
+            }
+            // Pick several playlists to delete or unfollow at once.
+            let selecting = app.playlist_selection.is_some();
+            if theme::icon_button(
+                ui,
+                Icon::Check,
+                16.0,
+                if selecting { palette.accent } else { palette.secondary },
+                palette.text,
+                &gettext(locale, "Select several playlists to delete or unfollow"),
+            )
+            .clicked()
+            {
+                app.actions.push(Action::SelectPlaylists(!selecting));
             }
             // The buttons come first; the heading takes the space left,
             // a little smaller where a translation runs long, and gives way
@@ -1388,6 +1459,9 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
     let playing_context = app.playing_context_uri();
     let context_playing = app.believed_playing();
     let current_page = app.page().clone();
+    if app.playlist_selection.is_some() {
+        selection_bar(app, ui, &entries);
+    }
 
     crate::autoscroll::show(
         ui,
@@ -2039,6 +2113,17 @@ fn entry_menu(app: &mut App, response: &egui::Response, entry: &Entry, custom_or
                     owned_playlist.as_ref(),
                 );
                 pin_menu(app, ui, entry.ordering_key());
+                if let Page::Playlist(id) = &entry.page
+                    && super::widgets::menu_item(
+                        ui,
+                        &app.palette,
+                        Some(Icon::Check),
+                        &gettext(app.locale, "Select several…"),
+                    )
+                {
+                    app.actions.push(Action::SelectPlaylists(true));
+                    app.actions.push(Action::TickPlaylist(id.clone()));
+                }
                 if custom_order
                     && super::widgets::menu_item(
                         ui,
@@ -2077,6 +2162,79 @@ fn entry_menu(app: &mut App, response: &egui::Response, entry: &Entry, custom_or
                 pin_menu(app, ui, entry.ordering_key());
             });
     }
+}
+
+/// The tick on a playlist row while choosing playlists.
+fn paint_tick(ui: &egui::Ui, row: Rect, ticked: bool, palette: &theme::Palette) {
+    let centre = egui::pos2(row.right() - 18.0, row.center().y);
+    let painter = ui.painter();
+    if ticked {
+        painter.circle_filled(centre, 9.0, palette.accent);
+        let stroke = egui::Stroke::new(2.0, palette.on_accent);
+        painter.line_segment([centre + egui::vec2(-4.0, 0.0), centre + egui::vec2(-1.0, 3.5)], stroke);
+        painter.line_segment([centre + egui::vec2(-1.0, 3.5), centre + egui::vec2(4.5, -3.5)], stroke);
+    } else {
+        painter.circle_stroke(centre, 9.0, egui::Stroke::new(1.5, palette.secondary));
+    }
+}
+
+/// While choosing playlists: how many are ticked, select all, and the
+/// button that deletes your own and unfollows the rest.
+fn selection_bar(app: &mut App, ui: &mut egui::Ui, entries: &[Entry]) {
+    let palette = app.palette;
+    let locale = app.locale;
+    let listed: Vec<(String, String, bool)> = entries
+        .iter()
+        .filter_map(|entry| match &entry.page {
+            Page::Playlist(id) => Some((id.clone(), entry.name.clone(), entry.owned)),
+            _ => None,
+        })
+        .collect();
+    let ticked: Vec<(String, String, bool)> = listed
+        .iter()
+        .filter(|(id, _, _)| app.playlist_selection.as_ref().is_some_and(|selection| selection.contains(id)))
+        .cloned()
+        .collect();
+    ui.add_space(6.0);
+    egui::Frame::new()
+        .fill(palette.surface)
+        .stroke(egui::Stroke::new(1.0, palette.outline))
+        .corner_radius(10.0)
+        .inner_margin(egui::Margin::same(8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let count = ticked.len();
+            let heading = match count {
+                0 => gettext(locale, "Tick the playlists to remove").into_owned(),
+                1 => gettext(locale, "1 playlist selected").into_owned(),
+                n => gettext(locale, "{count} playlists selected").replace("{count}", &n.to_string()),
+            };
+            theme::text(ui, &heading, theme::medium(13.0), palette.text);
+            ui.horizontal_wrapped(|ui| {
+                let all = count == listed.len() && count > 0;
+                let label = if all { gettext(locale, "Select none") } else { gettext(locale, "Select all") };
+                if theme::soft_button(ui, &palette, None, &label, false).clicked() {
+                    let ids = if all { Vec::new() } else { listed.iter().map(|(id, _, _)| id.clone()).collect() };
+                    app.actions.push(Action::TickAllPlaylists(ids));
+                }
+                let owned = ticked.iter().filter(|(_, _, owned)| *owned).count();
+                let label = match (owned, count - owned) {
+                    (0, _) => gettext(locale, "Unfollow"),
+                    (_, 0) => gettext(locale, "Delete"),
+                    _ => gettext(locale, "Delete and unfollow"),
+                };
+                let remove = ui.add_enabled_ui(count > 0, |ui| theme::soft_button(ui, &palette, Some(Icon::Trash), &label, true)).inner;
+                if remove.clicked() {
+                    app.actions.push(Action::ShowDialog(crate::model::Dialog::ConfirmBulkRemove {
+                        playlists: ticked.clone(),
+                    }));
+                }
+                if theme::soft_button(ui, &palette, None, &gettext(locale, "Cancel"), false).clicked() {
+                    app.actions.push(Action::SelectPlaylists(false));
+                }
+            });
+        });
+    ui.add_space(6.0);
 }
 
 fn pin_menu(app: &mut App, ui: &mut egui::Ui, key: &str) {
