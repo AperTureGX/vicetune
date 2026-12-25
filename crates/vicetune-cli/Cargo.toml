@@ -1,0 +1,17 @@
+[package]
+name = "vicetune-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "vicetune-cli"
+path = "src/main.rs"
+
+[dependencies]
+vicetune-core = { path = "../vicetune-core" }
+vicetune-proto = { path = "../vicetune-proto" }
+vicetune-audio = { path = "../vicetune-audio" }
+vicetune-player = { path = "../vicetune-player" }
+serde_json.workspace = true
+tokio.workspace = true
