@@ -1315,6 +1315,10 @@ impl Desk {
         }
     }
     pub fn tick(&mut self, ctx: &mut Context) {
+        if let Some(uri) = self.v.jump_play.take() {
+            self.go(Route::item(&uri));
+            self.play_route(ctx, Route::item(&uri));
+        }
         #[cfg(windows)]
         setup::handoff(ctx, &mut self.setup_child);
         if self.v.loading_since.is_none() && self.loading.contains_key(&self.route) {
@@ -1732,10 +1736,12 @@ impl Desk {
         if let Some(m) = &mut self.media {
             self.v.media_error = m.sync(&self.audio).is_err()
         }
-        if self.v.fullscreen != w.fullscreen().is_some() {
+        if self.v.fullscreen != w.fullscreen().is_some() && !self.mini() {
             chrome::native_frame(w, !self.v.fullscreen);
             w.set_fullscreen(self.v.fullscreen.then_some(Fullscreen::Borderless(None)))
         }
+        self.apply_mini(w);
+        self.taskbar_sync(Some(w));
     }
 }
 

@@ -361,6 +361,12 @@ pub struct Extras {
     pub eq_name: Option<String>,
     #[serde(default)]
     pub playlist_sort: HashMap<String, PlaylistSortSetting>,
+    /// No Windows notification when a new song starts in the background.
+    #[serde(default)]
+    pub no_song_notice: bool,
+    /// Recently played playlists and albums for the jump list: URI and title.
+    #[serde(default)]
+    pub jump_recent: Vec<(String, String)>,
 }
 fn normal_size() -> usize {
     1
@@ -426,6 +432,22 @@ impl Extras {
 pub type Pages = HashMap<Route, Arc<Page>>;
 #[derive(Default)]
 pub struct View {
+    /// The mini player is showing, and how to put the full window back.
+    pub mini: Option<crate::mini::Restore>,
+    /// Open (`true`) or close the mini player at the next frame.
+    pub mini_wanted: Option<bool>,
+    /// A drag started on the mini player's strip.
+    pub mini_drag: bool,
+    /// Where the mini player was last, to open it there again.
+    pub mini_position: Option<rust_glass::winit::dpi::PhysicalPosition<i32>>,
+    /// The song the last "now playing" notification was about.
+    pub noticed: String,
+    /// The playlist or album last added to the jump list.
+    pub jumped: String,
+    /// The jump list was published once since start.
+    pub jump_ready: bool,
+    /// A playlist or album picked in the jump list, started at the next frame.
+    pub jump_play: Option<String>,
     pub eq: equalizer::Editor,
     pub plan: String,
     pub market: String,
