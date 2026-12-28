@@ -2,7 +2,16 @@
 
 ## What’s new
 
-ViceTune starts over on a new foundation. This release is built on [Rustify](https://github.com/Davidonchik/rustify) (MIT), with its own playback engine, Liquid Glass design, Spotify DJ, Spotify Connect, equalizer and Discord presence, under the ViceTune name and logo.
+- Glass colour and see-through, in Settings
+- Fluid background that swirls in the cover’s colours
+- Mini player, taskbar buttons and song notifications
+
+## Details
+
+- **Glass:** Settings > Appearance has colours for the glass (clear, follow the cover, or one of eight colours), how strong the colour is, and how see-through the glass is, from frosted to clear.
+- **Fluid background:** Settings > Fluid background turns on ink that swirls slowly behind ViceTune in the colours of the cover.
+- **Now Playing:** the cover leans towards the pointer like a record sleeve, and covers fly into the page when you open a playlist or album from the sidebar, Your Library or Recents.
+- **Windows:** a mini player that stays on top (the button left of the window controls), previous, play/pause and next in the taskbar preview, your recent playlists when you right-click the taskbar icon, and a quiet notification when a new song starts while ViceTune is in the background.
 
 ## Updating
 
