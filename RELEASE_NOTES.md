@@ -2,16 +2,17 @@
 
 ## What’s new
 
-- Glass colour and see-through, in Settings
-- Fluid background that swirls in the cover’s colours
-- Mini player, taskbar buttons and song notifications
+- Ctrl+K command bar and drag songs onto playlists
+- Focus mode and mood buttons on Home
+- Vinyl view: your song on a spinning record
 
 ## Details
 
-- **Glass:** Settings > Appearance has colours for the glass (clear, follow the cover, or one of eight colours), how strong the colour is, and how see-through the glass is, from frosted to clear.
-- **Fluid background:** Settings > Fluid background turns on ink that swirls slowly behind ViceTune in the colours of the cover.
-- **Now Playing:** the cover leans towards the pointer like a record sleeve, and covers fly into the page when you open a playlist or album from the sidebar, Your Library or Recents.
-- **Windows:** a mini player that stays on top (the button left of the window controls), previous, play/pause and next in the taskbar preview, your recent playlists when you right-click the taskbar icon, and a quiet notification when a new song starts while ViceTune is in the background.
+- **Command bar:** press Ctrl+K anywhere to find a playlist, album or artist in your library, run an action (shuffle, like, focus mode, vinyl view, mini player, equalizer…) or search Spotify for what you typed. Arrow keys pick, Enter runs, Esc closes.
+- **Drag and drop:** pick up a song from any song list and drop it on one of your playlists in the sidebar to add it, or on the queue button (or the open queue) to queue it.
+- **Focus mode:** the eye button at the top of the window (or Ctrl+K → Focus mode) hides everything but the cover, the song and large lyrics. "25 min focus" starts a timer that pauses the music when the session is done. Esc leaves.
+- **Mood:** Calm, Party, Focus and Workout buttons on Home ask Spotify DJ for songs that fit, from your own taste.
+- **Vinyl view:** Settings > Vinyl view puts Now Playing on a record that spins at 33⅓ rpm with the cover as its label. It spins up when music starts, slows to a stop when you pause, and the tonearm moves inwards as the song plays.
 
 ## Updating
 

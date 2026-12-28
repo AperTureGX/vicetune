@@ -402,6 +402,7 @@ impl Desk {
     ) {
         let playing = self.audio.is_playing();
         let canvas = !old
+            && !self.extra.vinyl
             && self.extra.canvas
             && self.movie.available == Some(true)
             && self.movie.uri == song.uri
@@ -434,6 +435,10 @@ impl Desk {
                 dj::artwork(ui, cb, &self.audio);
             } else if (fx.sx - 1.).abs() > 0.001 || fx.shade > 0.001 {
                 self.cover_squashed(ui, cb, &song.art, false, Icon::Music, 1., fx.shade);
+            } else if self.extra.vinyl && !old {
+                let audio = self.audio.clone();
+                let disc = Rect::from_center_size(cb.center(), cb.size() * 1.04);
+                self.vinyl(ui, disc, song, &audio);
             } else if interactive && !old {
                 self.cover_tilt(ui, cb, &song.art, Icon::Music);
             } else {

@@ -351,6 +351,7 @@ impl Desk {
                 .right_targets
                 .push((b, Menu::track(t.clone(), source.clone())));
             let (r, _) = hit(ui, id, b, &t.title);
+            let carried = self.drag_song(ui, &r, b, t);
             let on = self.current(&t.uri);
             let inside = r.hovered
                 || ui
@@ -514,7 +515,7 @@ impl Desk {
             if dots_clicked || (r.secondary_clicked && !artist_menu) {
                 self.popup(ui.ctx, Menu::track(t.clone(), source))
             }
-            if r.clicked() {
+            if r.clicked() && !carried {
                 if let Route::Search(q) = &self.route {
                     let q = q.clone();
                     self.extra.remember(&q);
@@ -863,6 +864,11 @@ impl Desk {
                 tr("Keep ViceTune in the tray when the window is closed. Turn off to quit immediately."),
             );
         }
+        if self.setting_switch(ui, tr("Vinyl view"), self.extra.vinyl) {
+            self.extra.vinyl ^= true;
+            self.save();
+        }
+        para(ui, tr("Now Playing shows the song on a spinning record, with the cover as its label."));
         if self.setting_switch(ui, tr("Fluid background"), self.extra.fluid) {
             self.extra.fluid ^= true;
             self.save();

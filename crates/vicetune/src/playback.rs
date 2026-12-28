@@ -648,6 +648,11 @@ impl Desk {
                 continue;
             }
             let b = rect(xx, a.center().y - step * 0.5, step, step);
+            if i == Icon::MusicQueue {
+                if let Some(t) = self.song_target(ui, b.shrink(2.), step * 0.5) {
+                    self.drop_on_queue(ui.ctx, t);
+                }
+            }
             if icon(ui, s, b, i, s, on) {
                 match i {
                     Icon::TrackDetails => self.v.pane = if on { Pane::None } else { Pane::Details },
@@ -803,6 +808,11 @@ impl Desk {
             .corner(28.)
             .show(ctx, |ui| {
                 ui.clip = a.scale_from_center(0.86 + 0.14 * pane_t, 0.64 + 0.36 * pane_t);
+                if pane == Pane::Queue && self.v.pane == Pane::Queue {
+                    if let Some(t) = self.song_target(ui, a.shrink(4.), 24.) {
+                        self.drop_on_queue(ui.ctx, t);
+                    }
+                }
                 let b = row(ui, 40.);
                 if pane == Pane::Queue {
                     let tabs = sub(b, 0., 1., b.width() - 45., 36.);

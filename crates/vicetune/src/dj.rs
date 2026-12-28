@@ -165,7 +165,7 @@ mod tests {
 }
 
 impl Desk {
-    fn dj_load(&mut self, ctx: &mut Context, more: bool, prompt: Option<String>) {
+    pub(crate) fn dj_load(&mut self, ctx: &mut Context, more: bool, prompt: Option<String>) {
         let cursor = if more { self.dj.next.clone() } else { None };
         if !more {
             if prompt

@@ -71,7 +71,11 @@ impl Desk {
             keys.retain(|(key, m)| !(*key == k && m.command));
             keys.len() != count
         };
-        if command(ctx, Key::Char('f')) || command(ctx, Key::Char('k')) {
+        if command(ctx, Key::Char('k')) {
+            self.open_palette();
+            return;
+        }
+        if command(ctx, Key::Char('f')) {
             self.v.focus_search = true;
             self.v.expanded = false;
             if !matches!(self.route, Route::Search(_)) {
@@ -134,7 +138,7 @@ impl Desk {
         });
         if show_news {
             ctx.set_focus(None);
-        } else if self.v.menu.is_none() {
+        } else if self.v.menu.is_none() && !self.v.palette {
             self.keys(ctx);
         }
         self.v.editing = false;
@@ -917,6 +921,11 @@ impl Desk {
                             let menu = Menu::library_item(item);
                             self.v.right_targets.push((b, menu.clone()));
                             let (r, h) = hit(ui, &item.uri, b, item_title(&item.uri, &item.name));
+                            if item.kind == LibraryKind::Playlist {
+                                if let Some(t) = self.song_target(ui, b, 13.) {
+                                    self.drop_on_playlist(ui.ctx, &item.uri, &item.name, t);
+                                }
+                            }
                             let on = self.route.uri() == item.uri;
                             let on = ui
                                 .ctx

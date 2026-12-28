@@ -9,7 +9,12 @@ mod equalizer;
 mod i18n;
 mod instance;
 mod media;
+mod dnd;
 mod fluid;
+mod focus;
+mod mood;
+mod palette;
+mod vinyl;
 mod glass;
 mod mini;
 mod taskbar;
@@ -430,7 +435,13 @@ impl App for ViceTune {
             if d.mini() {
                 d.mini_view(ctx, self.glow.unwrap());
             } else {
-                d.shell(ctx, self.glow.unwrap());
+                if d.focusing() {
+                    d.focus_view(ctx, self.glow.unwrap());
+                } else {
+                    d.shell(ctx, self.glow.unwrap());
+                    d.drag_plate(ctx);
+                }
+                d.palette(ctx);
             }
             d.windows(self.window.as_deref());
             if d.v.logout {
@@ -449,7 +460,7 @@ impl App for ViceTune {
             self.login_screen(ctx)
         }
         if let Some(w) = &self.window {
-            if !self.desk.as_ref().is_some_and(Desk::mini) {
+            if !self.desk.as_ref().is_some_and(|d| d.mini() || d.v.focus) {
                 chrome::controls(ctx, w)
             }
         }

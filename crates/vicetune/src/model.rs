@@ -371,6 +371,9 @@ pub struct Extras {
     /// How frosted the glass is, from 0 (see right through) to 1 (solid).
     #[serde(default)]
     pub glass_frost: Option<f32>,
+    /// Now Playing shows the song on a spinning record.
+    #[serde(default)]
+    pub vinyl: bool,
     /// Ink swirling behind the interface, tinted by the cover.
     #[serde(default)]
     pub fluid: bool,
@@ -449,6 +452,19 @@ pub struct View {
     pub mini: Option<crate::mini::Restore>,
     /// Open (`true`) or close the mini player at the next frame.
     pub mini_wanted: Option<bool>,
+    /// The Ctrl+K command bar is open, with what is typed and the row picked.
+    pub palette: bool,
+    pub palette_query: String,
+    pub palette_pick: usize,
+    pub palette_focus: bool,
+    pub palette_pointer: Option<Vec2>,
+    /// Focus mode is on, and when its timer ends.
+    pub focus: bool,
+    pub focus_until: Option<f64>,
+    /// The mood last started.
+    pub mood: Option<crate::mood::Mood>,
+    /// The record of the vinyl view.
+    pub vinyl: crate::vinyl::Vinyl,
     /// A glass slider moved and is not saved yet.
     pub glass_unsaved: bool,
     /// A glass slider is held this frame.

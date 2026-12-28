@@ -1507,6 +1507,7 @@ impl Desk {
             self.v.home_pending = false;
         }
         self.home_header(ui, h);
+        self.mood_row(ui);
         if h.sections.is_empty() {
             self.v.home_prev = None;
             empty(

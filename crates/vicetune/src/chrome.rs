@@ -88,7 +88,7 @@ unsafe extern "system" fn test_frame(
                     return LRESULT(code as isize);
                 }
             }
-            if y < 36. && x < w - 138. {
+            if y < 36. && x < w - 168. {
                 return LRESULT(HTCAPTION as isize);
             }
         }
@@ -117,6 +117,10 @@ pub fn controls(ctx: &mut Context, w: &Window) {
     let mini = rect(a.right() - 134., 7., 26., 26.);
     if icon(&mut ui, "mini-open", mini, Icon::Window, tr("Mini player"), false) {
         crate::mini::request();
+    }
+    let focus = rect(a.right() - 164., 7., 26., 26.);
+    if icon(&mut ui, "focus-open", focus, Icon::Eye, tr("Focus mode"), false) {
+        crate::focus::request();
     }
     for (n, (col, label, i)) in [
         (0xffc457, "Minimize window", Icon::Minus),
